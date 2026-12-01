@@ -119,7 +119,9 @@ export interface CreateQuizInput {
    */
   answer?: boolean | number | number[] | string;
   options?: string[];
-  /** WORD_PUZZLE wrong checks allowed. The app shuffles the letters. */
+  /** WORD_PUZZLE tray. A shuffle of the hidden word. */
+  letters?: string[];
+  /** WORD_PUZZLE wrong checks allowed. */
   chances?: number;
   items?: QuizImageSequenceItem[];
   isPublished?: boolean;

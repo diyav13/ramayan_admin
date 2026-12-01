@@ -4,6 +4,8 @@
 
 type RowActionsProps = {
   confirming: boolean;
+  /** True while this row's delete request is in flight. */
+  deleting?: boolean;
   onEdit: () => void;
   onAskDelete: () => void;
   onConfirmDelete: () => void;
@@ -18,6 +20,7 @@ const iconButtonClass =
 
 export function RowActions({
   confirming,
+  deleting = false,
   onEdit,
   onAskDelete,
   onConfirmDelete,
@@ -28,25 +31,29 @@ export function RowActions({
 }: RowActionsProps) {
   if (confirming) {
     return (
-      <div className="flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
-        <span className="text-[10px] text-[var(--text-muted)] sm:text-xs">
-          <span className="sm:hidden">Del?</span>
-          <span className="hidden sm:inline">Delete?</span>
+      <div className="flex w-full flex-col items-end gap-1">
+        <span className="inline-flex items-center gap-1 text-[10px] leading-none text-[var(--text-muted)]">
+          {deleting ? <ActionSpinner /> : null}
+          {deleting ? "Deleting…" : "Delete?"}
         </span>
-        <button
-          type="button"
-          onClick={onConfirmDelete}
-          className="rounded border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs text-red-400 transition hover:bg-red-500/20"
-        >
-          Yes
-        </button>
-        <button
-          type="button"
-          onClick={onCancelDelete}
-          className="rounded border border-white/10 px-2 py-1 text-xs transition hover:bg-white/10"
-        >
-          No
-        </button>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={onConfirmDelete}
+            disabled={deleting}
+            className="rounded border border-red-500/40 bg-red-500/10 px-1.5 py-0.5 text-[11px] text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Yes
+          </button>
+          <button
+            type="button"
+            onClick={onCancelDelete}
+            disabled={deleting}
+            className="rounded border border-white/10 px-1.5 py-0.5 text-[11px] transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            No
+          </button>
+        </div>
       </div>
     );
   }
@@ -105,6 +112,15 @@ export function RowActions({
         <DeleteIcon />
       </button>
     </div>
+  );
+}
+
+function ActionSpinner() {
+  return (
+    <span
+      className="inline-block size-2.5 animate-spin rounded-full border border-current border-t-transparent"
+      aria-hidden
+    />
   );
 }
 

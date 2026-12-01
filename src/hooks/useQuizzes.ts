@@ -503,32 +503,39 @@ export function useQuizzes(
     );
   };
 
+  const deletingRef = useRef(false);
   const deleteQuiz = async (id: string) => {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     const removed = items.find((item) => item.id === id);
-    await mutation.run(async () => {
-      await quizService.remove(id);
-      quizDetailCache.delete(id);
-      editor.cancelDelete();
-      setItems((prev) => prev.filter((item) => item.id !== id));
-      if (removed?.episodeId) {
-        const updatedEpisode = bumpEpisodeQuizCount(removed.episodeId, -1);
-        if (updatedEpisode) {
-          setFormEpisodes((prev) =>
-            prev.map((episode) =>
-              episode.id === removed.episodeId ? updatedEpisode : episode
-            )
-          );
-          setEpisodes((prev) =>
-            prev.map((episode) =>
-              episode.id === removed.episodeId ? updatedEpisode : episode
-            )
-          );
+    try {
+      await mutation.run(async () => {
+        await quizService.remove(id);
+        quizDetailCache.delete(id);
+        editor.cancelDelete();
+        setItems((prev) => prev.filter((item) => item.id !== id));
+        if (removed?.episodeId) {
+          const updatedEpisode = bumpEpisodeQuizCount(removed.episodeId, -1);
+          if (updatedEpisode) {
+            setFormEpisodes((prev) =>
+              prev.map((episode) =>
+                episode.id === removed.episodeId ? updatedEpisode : episode
+              )
+            );
+            setEpisodes((prev) =>
+              prev.map((episode) =>
+                episode.id === removed.episodeId ? updatedEpisode : episode
+              )
+            );
+          }
         }
-      }
-      if (isPaginated) {
-        setPagination((prev) => bumpPagination(prev, -1));
-      }
-    }, "Failed to delete quiz question");
+        if (isPaginated) {
+          setPagination((prev) => bumpPagination(prev, -1));
+        }
+      }, "Failed to delete quiz question");
+    } finally {
+      deletingRef.current = false;
+    }
   };
 
   const totalCount = totalFromPagination(pagination, items.length);

@@ -16,6 +16,7 @@ import {
   memoryPairsForForm,
   memoryTriesForForm,
   QUIZ_TYPE_OPTIONS,
+  puzzleLettersForSave,
   quizItemsForForm,
   resolveItemsForSave,
   resolveMemoryPairsForSave,
@@ -100,12 +101,15 @@ function buildQuizPayload(
   }
 
   if (type === "WORD_PUZZLE") {
+    const answer = puzzleWord;
     return {
       episodeId: base.episodeId,
       type,
       question: base.question,
+      description: base.description,
       isPublished: base.isPublished,
-      answer: puzzleWord,
+      answer,
+      letters: puzzleLettersForSave(answer),
       chances: puzzleChances,
     };
   }
