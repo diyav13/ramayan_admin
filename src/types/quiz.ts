@@ -1,3 +1,6 @@
+import type { PaginationMeta } from "@/types/api";
+import type { Chapter } from "@/types/chapter";
+
 export type QuizType =
   | "TRUE_FALSE"
   | "MCQ"
@@ -83,6 +86,16 @@ export interface QuizListItem {
   };
 }
 
+/** Episode row used by quiz filters and the question form. */
+export interface QuizEpisodeOption {
+  id: string;
+  chapterId: string;
+  title: string;
+  orderIndex: number;
+  maxQuizQuestions: number;
+  quizQuestionCount: number;
+}
+
 export interface QuizListParams {
   chapterId?: string;
   episodeId?: string;
@@ -113,6 +126,14 @@ export interface CreateQuizInput {
 }
 
 export type UpdateQuizInput = Partial<CreateQuizInput>;
+
+/** One-call admin bootstrap: quiz page + catalogs. */
+export interface AdminQuizListingResponse {
+  quizzes: QuizListItem[];
+  pagination?: PaginationMeta | null;
+  chapters: Chapter[];
+  episodes: QuizEpisodeOption[];
+}
 
 export interface QuizImageUploadUrlInput {
   chapterId: string;

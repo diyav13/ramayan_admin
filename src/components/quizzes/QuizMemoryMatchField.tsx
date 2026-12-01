@@ -7,7 +7,7 @@ import { validateQuizImageFile } from "@/lib/api/quiz-image-upload";
 import {
   clampIntegerInput,
   MEMORY_MATCH_PAIR_COUNT,
-  memoryPairsForForm,
+  emptyMemoryPairs,
   QUIZ_ATTEMPT_MAX,
   QUIZ_ATTEMPT_MIN,
   type QuizMemoryPairFormItem,
@@ -52,15 +52,7 @@ export function QuizMemoryMatchField({
     if (pairs.length === MEMORY_MATCH_PAIR_COUNT) return;
     const current = pairsRef.current;
     onPairsChange(
-      memoryPairsForForm({
-        type: "MEMORY_MATCH",
-        items: current.map((pair) => ({
-          imageUrl: pair.imageUrl,
-          text: pair.text,
-        })),
-        answer: undefined,
-        images: undefined,
-      })
+      emptyMemoryPairs().map((slot, index) => current[index] ?? slot)
     );
   }, [pairs.length, onPairsChange]);
 
@@ -177,7 +169,7 @@ export function QuizMemoryMatchField({
           <p className="label-text">Characters</p>
           <p className="mt-1 text-xs leading-snug tracking-wide text-[var(--text-muted)]">
             6 portraits, each shown twice (12 cards). Click a portrait to
-            replace it.
+            replace it, then type that character&apos;s name underneath.
           </p>
         </div>
         <label htmlFor={triesId} className="w-16 shrink-0">
@@ -261,16 +253,29 @@ export function QuizMemoryMatchField({
                   </span>
                 ) : null}
               </button>
-              <input
-                id={index === 0 ? "memory-pair-name-0" : undefined}
-                type="text"
-                value={pair.text}
-                onChange={(event) => updateName(index, event.target.value)}
-                placeholder="Enter name"
-                aria-label={`Name for character ${index + 1}`}
-                disabled={isUploading}
-                className="h-9 w-full bg-transparent px-2 text-sm text-white outline-none placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-0 disabled:opacity-60"
-              />
+              <label
+                htmlFor={`memory-pair-name-${index}`}
+                className="flex flex-col gap-1 border-t border-white/10 p-2"
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <span className="text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                  Name
+                </span>
+                <input
+                  id={`memory-pair-name-${index}`}
+                  type="text"
+                  value={pair.text}
+                  onChange={(event) => updateName(index, event.target.value)}
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onClick={(event) => event.stopPropagation()}
+                  placeholder="Enter name"
+                  autoComplete="off"
+                  aria-label={`Name for character ${index + 1}`}
+                  disabled={isRowUploading}
+                  className={`${controlClass} h-9 border border-white/15 px-2 text-sm focus:ring-inset disabled:opacity-60`}
+                />
+              </label>
             </li>
           );
         })}

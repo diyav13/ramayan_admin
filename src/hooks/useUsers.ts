@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import {
+  listLoadFlags,
+  useDebouncedValue,
+} from "@/hooks/useDebouncedValue";
 import { useEditorState } from "@/hooks/useEditorState";
 import { useMutationState } from "@/hooks/useMutationState";
 import { createInflightDedupe } from "@/lib/api/inflight";
@@ -57,6 +60,7 @@ export function useUsers() {
   const debouncedSearch = useDebouncedValue(searchInput);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(() => !initial);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(() => Boolean(initial));
   const [error, setError] = useState<string | null>(null);
 
   const editor = useEditorState<User>();
@@ -84,6 +88,7 @@ export function useUsers() {
     if (cached) {
       setItems(cached.data.items);
       setPagination(cached.data.pagination);
+      setHasLoadedOnce(true);
       setLoading(false);
       return;
     }
@@ -115,7 +120,10 @@ export function useUsers() {
         if (cancelled) return;
         setError(getErrorMessage(err, "Failed to load users"));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setHasLoadedOnce(true);
+          setLoading(false);
+        }
       }
     }
 
@@ -187,6 +195,7 @@ export function useUsers() {
     page,
     setPage,
     loading,
+    ...listLoadFlags(loading, hasLoadedOnce, searchInput, searchTerm),
     saving: mutation.saving,
     error: error ?? mutation.error,
     editingItem: editor.editingItem,

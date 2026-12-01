@@ -168,6 +168,8 @@ export default function QuizzesPage() {
     setPage,
     isPaginated,
     loading,
+    initialLoading,
+    isSearching,
     saving,
     error,
     editingItem,
@@ -248,45 +250,49 @@ export default function QuizzesPage() {
   if (isEditing) {
     const quiz = editingItem;
     return (
-      <EditView
-        title={creating ? "Add Quiz Question" : "Edit Quiz Question"}
-        subtitle={
-          creating
-            ? "Attach a question to a chapter episode"
-            : quiz?.question
-              ? quiz.question
-              : "Update this quiz question"
-        }
-        onBack={closeEditor}
-      >
-        {error && <p className="mb-4 text-left text-sm text-red-400">{error}</p>}
-        <QuizForm
-          quiz={quiz}
-          chapterOptions={chapterOptions}
-          episodeOptions={formEpisodeOptions}
-          episodesLoading={formEpisodesLoading}
-          saving={saving}
-          creating={creating}
-          onChapterChange={(id) => void loadFormEpisodes(id)}
-          onSave={(payload) => handleSave(payload, quiz)}
-          onCancel={closeEditor}
-        />
-      </EditView>
+      <div className="pb-8 sm:pb-12">
+        <EditView
+          title={creating ? "Add Quiz Question" : "Edit Quiz Question"}
+          subtitle={
+            creating
+              ? "Attach a question to a chapter episode"
+              : quiz?.question
+                ? quiz.question
+                : "Update this quiz question"
+          }
+          onBack={closeEditor}
+        >
+          {error && (
+            <p className="mb-4 text-left text-sm text-red-400">{error}</p>
+          )}
+          <QuizForm
+            quiz={quiz}
+            chapterOptions={chapterOptions}
+            episodeOptions={formEpisodeOptions}
+            episodesLoading={formEpisodesLoading}
+            saving={saving}
+            creating={creating}
+            onChapterChange={(id) => void loadFormEpisodes(id)}
+            onSave={(payload) => handleSave(payload, quiz)}
+            onCancel={closeEditor}
+          />
+        </EditView>
+      </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-3 sm:space-y-5">
+    <div className="mx-auto w-full max-w-7xl space-y-3 pb-8 sm:space-y-5 sm:pb-12">
       <PageHeader
         title="Quiz Management"
         subtitle={
-          loading
+          initialLoading
             ? "Loading quiz questions…"
             : `${pluralize(totalCount, "question")} in library`
         }
         actionLabel="Add Question"
         onAction={startCreate}
-        actionDisabled={loading}
+        actionDisabled={initialLoading}
       />
 
       <QuizFiltersBar
@@ -302,12 +308,13 @@ export default function QuizzesPage() {
         typeFilter={typeFilter}
         onTypeChange={setTypeFilter}
         typeOptions={typeFilterOptions}
-        disabled={loading}
+        disabled={initialLoading}
+        loading={isSearching}
       />
 
       {error && <ErrorBanner message={error} />}
 
-      {loading ? (
+      {initialLoading ? (
         <QuizzesTableSkeleton />
       ) : items.length === 0 ? (
         <ListState

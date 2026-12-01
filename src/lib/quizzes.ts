@@ -1,5 +1,4 @@
 import type { Chapter } from "@/types/chapter";
-import type { EpisodeListItem } from "@/types/episode";
 import type {
   Quiz,
   QuizImageSequenceItem,
@@ -141,9 +140,7 @@ export function memoryPairsForForm(
 ): QuizMemoryPairFormItem[] {
   const items =
     quiz?.type === "MEMORY_MATCH"
-      ? quizItemsForForm(quiz)
-          .filter((item) => item.imageUrl || item.text)
-          .slice(0, MEMORY_MATCH_PAIR_COUNT)
+      ? quizItemsForForm(quiz).slice(0, MEMORY_MATCH_PAIR_COUNT)
       : [];
 
   return Array.from({ length: MEMORY_MATCH_PAIR_COUNT }, (_, index) =>
@@ -305,7 +302,7 @@ export function resolveQuizChapterAccentColor(
 
 export function resolveQuizEpisodeTitle(
   quiz: QuizListItem,
-  episodes: EpisodeListItem[],
+  episodes: { id: string; title: string }[],
   filterEpisodeId?: string
 ): string {
   if (quiz.episode?.title) return quiz.episode.title;

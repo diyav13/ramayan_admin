@@ -170,6 +170,8 @@ export default function EpisodesPage() {
     setPage,
     isPaginated,
     loading,
+    initialLoading,
+    isSearching,
     saving,
     error,
     editingItem,
@@ -272,13 +274,13 @@ export default function EpisodesPage() {
       <PageHeader
         title="Episode Management"
         subtitle={
-          loading
+          initialLoading
             ? "Loading episodes…"
             : `${pluralize(totalCount, "episode")} in library`
         }
         actionLabel="Add Episode"
         onAction={startCreate}
-        actionDisabled={loading}
+        actionDisabled={initialLoading}
       />
 
       <EpisodeFiltersBar
@@ -288,12 +290,13 @@ export default function EpisodesPage() {
         chapterId={chapterId}
         onChapterChange={setChapterId}
         chapterOptions={chapterFilterOptions}
-        disabled={loading}
+        disabled={initialLoading}
+        loading={isSearching}
       />
 
       {error && <ErrorBanner message={error} />}
 
-      {loading ? (
+      {initialLoading ? (
         <EpisodesTableSkeleton />
       ) : items.length === 0 ? (
         <ListState

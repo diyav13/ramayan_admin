@@ -71,6 +71,8 @@ export const paths = {
   },
   quizzes: {
     root: "/quizzes",
+    /** Quizzes + chapter/episode catalogs in one admin call. */
+    adminListing: "/quizzes/admin/listing",
     byId: (id: string) => `/quizzes/${id}`,
     /** Same-origin BFF — presign + S3 PUT on server (avoids bucket CORS). */
     imageUpload: "/quizzes/image/upload",

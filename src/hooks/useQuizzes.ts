@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import {
+  listLoadFlags,
+  useDebouncedValue,
+} from "@/hooks/useDebouncedValue";
 import { useEditorState } from "@/hooks/useEditorState";
 import { useMutationState } from "@/hooks/useMutationState";
 import { createInflightDedupe } from "@/lib/api/inflight";
-import {
-  createSessionCache,
-  type ListCachePayload,
-} from "@/lib/api/session-cache";
+import { createSessionCache } from "@/lib/api/session-cache";
 import { getErrorMessage } from "@/lib/api/errors";
 import {
   getCachedChapters,
@@ -24,28 +24,48 @@ import {
   quizItemsForForm,
   WORD_PUZZLE_DEFAULT_CHANCES,
 } from "@/lib/quizzes";
-import { chapterService } from "@/services/chapters";
-import { episodeService } from "@/services/episodes";
 import { quizService } from "@/services/quizzes";
-import type { PaginatedResult, PaginationMeta } from "@/types/api";
+import type { PaginationMeta } from "@/types/api";
 import type { Chapter } from "@/types/chapter";
-import type { EpisodeListItem } from "@/types/episode";
 import type {
+  AdminQuizListingResponse,
   CreateQuizInput,
   Quiz,
+  QuizEpisodeOption,
   QuizListItem,
   QuizType,
   UpdateQuizInput,
 } from "@/types/quiz";
 
-const fetchQuizzesOnce = createInflightDedupe<PaginatedResult<QuizListItem>>();
-const fetchQuizOnce = createInflightDedupe<Quiz>();
-const fetchChaptersOnce = createInflightDedupe<Chapter[]>();
-const fetchEpisodesOnce = createInflightDedupe<EpisodeListItem[]>();
-const quizzesListCache = createSessionCache<ListCachePayload<QuizListItem>>("quizzes");
+type QuizPageCache = {
+  items: QuizListItem[];
+  pagination: PaginationMeta | null;
+  chapters: Chapter[];
+  episodes: QuizEpisodeOption[];
+};
 
-/** Episodes by chapter — shared by list filter and edit/create form. */
-const episodesByChapterCache = new Map<string, EpisodeListItem[]>();
+const fetchListingOnce = createInflightDedupe<AdminQuizListingResponse>();
+const fetchQuizOnce = createInflightDedupe<Quiz>();
+const quizzesListCache = createSessionCache<QuizPageCache>("quizzes");
+
+/** Episodes by chapter — filled from the quiz listing, shared by filter and form. */
+const episodesByChapterCache = new Map<string, QuizEpisodeOption[]>();
+let episodeCatalogReady = false;
+
+function replaceEpisodeCatalog(episodes: QuizEpisodeOption[]) {
+  episodesByChapterCache.clear();
+  for (const episode of episodes) {
+    const list = episodesByChapterCache.get(episode.chapterId);
+    if (list) list.push(episode);
+    else episodesByChapterCache.set(episode.chapterId, [episode]);
+  }
+  episodeCatalogReady = true;
+}
+
+function episodesForChapter(chapterId: string): QuizEpisodeOption[] {
+  if (!chapterId || !episodeCatalogReady) return [];
+  return episodesByChapterCache.get(chapterId) ?? [];
+}
 
 /**
  * Full quiz payloads (list summaries omit answer/options/items).
@@ -179,7 +199,6 @@ export function useQuizzes(
   initialChapterId = "",
   initialEpisodeId = ""
 ) {
-  const cachedChapters = getCachedChapters();
   const defaultQuizKey = [
     "quizzes",
     initialChapterId,
@@ -189,12 +208,19 @@ export function useQuizzes(
     !initialChapterId && !initialEpisodeId ? 1 : "all",
   ].join(":");
   const initialQuizzes = quizzesListCache.get(defaultQuizKey);
+  if (!episodeCatalogReady && initialQuizzes?.data.episodes) {
+    replaceEpisodeCatalog(initialQuizzes.data.episodes);
+  }
+  const cachedChapters =
+    getCachedChapters() ?? initialQuizzes?.data.chapters ?? null;
 
   const [chapters, setChapters] = useState<Chapter[]>(
     () => cachedChapters ?? []
   );
-  const [episodes, setEpisodes] = useState<EpisodeListItem[]>([]);
-  const [formEpisodes, setFormEpisodes] = useState<EpisodeListItem[]>([]);
+  const [episodes, setEpisodes] = useState<QuizEpisodeOption[]>(() =>
+    initialChapterId ? episodesForChapter(initialChapterId) : []
+  );
+  const [formEpisodes, setFormEpisodes] = useState<QuizEpisodeOption[]>([]);
   const [items, setItems] = useState<QuizListItem[]>(
     () => initialQuizzes?.data.items ?? []
   );
@@ -208,13 +234,13 @@ export function useQuizzes(
   const debouncedSearch = useDebouncedValue(searchInput);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(() => !initialQuizzes);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(() =>
+    Boolean(initialQuizzes)
+  );
   const [error, setError] = useState<string | null>(null);
-  const [episodesLoading, setEpisodesLoading] = useState(false);
-  const [formEpisodesLoading, setFormEpisodesLoading] = useState(false);
 
   const editor = useEditorState<Quiz>();
   const mutation = useMutationState();
-  const chaptersRef = useRef<Chapter[]>(cachedChapters ?? []);
 
   const isPaginated = !chapterId && !episodeId;
   const searchTerm = debouncedSearch.trim();
@@ -228,69 +254,29 @@ export function useQuizzes(
     searchTerm: "",
   });
 
-  const ensureChapters = useCallback(async (): Promise<Chapter[]> => {
-    const existing = getCachedChapters();
-    if (existing && existing.length > 0) {
-      chaptersRef.current = existing;
-      setChapters(existing);
-      return existing;
-    }
-
-    try {
-      const chapterList = await fetchChaptersOnce(() =>
-        chapterService.getAllAdmin()
-      );
+  const applyCatalogs = useCallback(
+    (chapterList: Chapter[], episodeList: QuizEpisodeOption[]) => {
       setCachedChapters(chapterList);
-      chaptersRef.current = chapterList;
       setChapters(chapterList);
-      return chapterList;
-    } catch {
-      setCachedChapters([]);
-      chaptersRef.current = [];
-      setChapters([]);
-      return [];
-    }
-  }, []);
+      replaceEpisodeCatalog(episodeList);
+    },
+    []
+  );
 
   const loadEpisodesForChapter = useCallback(
     async (
       selectedChapterId: string,
       target: "filter" | "form"
-    ): Promise<EpisodeListItem[]> => {
-      if (!selectedChapterId) {
-        if (target === "filter") setEpisodes([]);
-        else setFormEpisodes([]);
-        return [];
-      }
-
-      const setLoadingState =
-        target === "filter" ? setEpisodesLoading : setFormEpisodesLoading;
+    ): Promise<QuizEpisodeOption[]> => {
       const setList = target === "filter" ? setEpisodes : setFormEpisodes;
-
-      const cached = episodesByChapterCache.get(selectedChapterId);
-      if (cached) {
-        setList(cached);
-        return cached;
-      }
-
-      setLoadingState(true);
-      try {
-        const list = await fetchEpisodesOnce(
-          () =>
-            episodeService
-              .adminByChapter({ chapterId: selectedChapterId })
-              .then((result) => result.episodes),
-          `bychapter:${selectedChapterId}`
-        );
-        episodesByChapterCache.set(selectedChapterId, list);
-        setList(list);
-        return list;
-      } catch {
+      if (!selectedChapterId) {
         setList([]);
         return [];
-      } finally {
-        setLoadingState(false);
       }
+
+      const list = episodesForChapter(selectedChapterId);
+      setList(list);
+      return list;
     },
     []
   );
@@ -335,15 +321,12 @@ export function useQuizzes(
     ].join(":");
 
     const cachedList = quizzesListCache.get(quizKey);
-    if (cachedList) {
-      void ensureChapters();
-      if (chapterId) {
-        void loadEpisodesForChapter(chapterId, "filter");
-      } else {
-        setEpisodes([]);
-      }
+    if (cachedList?.data.chapters && cachedList.data.episodes) {
+      applyCatalogs(cachedList.data.chapters, cachedList.data.episodes);
+      setEpisodes(chapterId ? episodesForChapter(chapterId) : []);
       setItems(cachedList.data.items);
       setPagination(cachedList.data.pagination);
+      setHasLoadedOnce(true);
       setLoading(false);
       return;
     }
@@ -353,9 +336,6 @@ export function useQuizzes(
       setError(null);
 
       try {
-        await ensureChapters();
-        if (cancelled) return;
-
         const quizParams = {
           chapterId: chapterId || undefined,
           episodeId: episodeId || undefined,
@@ -365,30 +345,31 @@ export function useQuizzes(
           limit: paginated ? DEFAULT_LIMIT : undefined,
         };
 
-        const [, result] = await Promise.all([
-          chapterId
-            ? loadEpisodesForChapter(chapterId, "filter")
-            : Promise.resolve([] as EpisodeListItem[]).then((empty) => {
-                setEpisodes(empty);
-                return empty;
-              }),
-          fetchQuizzesOnce(() => quizService.list(quizParams), quizKey),
-        ]);
-
+        const result = await fetchListingOnce(
+          () => quizService.adminListing(quizParams),
+          quizKey
+        );
         if (cancelled) return;
 
-        const payload = {
-          items: result.data,
+        const payload: QuizPageCache = {
+          items: result.quizzes,
           pagination: result.pagination ?? null,
+          chapters: result.chapters,
+          episodes: result.episodes,
         };
         quizzesListCache.set(payload, quizKey);
+        applyCatalogs(payload.chapters, payload.episodes);
+        setEpisodes(chapterId ? episodesForChapter(chapterId) : []);
         setItems(payload.items);
         setPagination(payload.pagination);
       } catch (err) {
         if (cancelled) return;
         setError(getErrorMessage(err, "Failed to load quizzes"));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setHasLoadedOnce(true);
+          setLoading(false);
+        }
       }
     }
 
@@ -396,15 +377,7 @@ export function useQuizzes(
     return () => {
       cancelled = true;
     };
-  }, [
-    chapterId,
-    episodeId,
-    typeFilter,
-    searchTerm,
-    page,
-    ensureChapters,
-    loadEpisodesForChapter,
-  ]);
+  }, [chapterId, episodeId, typeFilter, searchTerm, page, applyCatalogs]);
 
   const setChapterFilter = useCallback((id: string) => {
     setChapterId(id);
@@ -565,8 +538,8 @@ export function useQuizzes(
     chapters,
     episodes,
     formEpisodes,
-    formEpisodesLoading,
-    episodesLoading,
+    formEpisodesLoading: false,
+    episodesLoading: false,
     items,
     pagination,
     totalCount,
@@ -592,6 +565,7 @@ export function useQuizzes(
     setPage,
     isPaginated,
     loading,
+    ...listLoadFlags(loading, hasLoadedOnce, searchInput, searchTerm),
     saving: mutation.saving,
     error: error ?? mutation.error,
     editingItem: editor.editingItem,

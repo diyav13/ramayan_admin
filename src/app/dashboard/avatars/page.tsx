@@ -91,6 +91,8 @@ export default function AvatarsPage() {
     page,
     setPage,
     loading,
+    initialLoading,
+    isSearching,
     saving,
     error,
     editingItem,
@@ -146,7 +148,7 @@ export default function AvatarsPage() {
     );
   }
 
-  const subtitle = loading
+  const subtitle = initialLoading
     ? "Loading avatars…"
     : `${pluralize(totalCount, "avatar")} total`;
 
@@ -161,19 +163,20 @@ export default function AvatarsPage() {
         subtitle={subtitle}
         actionLabel="Add Avatar"
         onAction={startCreate}
-        actionDisabled={loading}
+        actionDisabled={initialLoading}
       />
 
       <AvatarFiltersBar
         search={searchInput}
         onSearchChange={setSearchInput}
         onSearchClear={clearSearch}
-        disabled={loading}
+        disabled={initialLoading}
+        loading={isSearching}
       />
 
       {error && <ErrorBanner message={error} />}
 
-      {loading ? (
+      {initialLoading ? (
         <AvatarsTableSkeleton />
       ) : items.length === 0 ? (
         <ListState
