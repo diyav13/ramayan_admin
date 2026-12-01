@@ -33,8 +33,8 @@ const columns = [
   { label: "Type", hideBelow: "lg" as const, width: "6.5rem" },
   { label: "Chapter", hideBelow: "lg" as const, width: "7rem" },
   { label: "Episode", hideBelow: "lg" as const, width: "9.5rem" },
-  { label: "Status", width: "5.5rem" },
-  { label: "Actions", align: "right" as const, width: "5rem" },
+  { label: "Status", width: "6.25rem" },
+  { label: "Actions", align: "right" as const, width: "6.75rem" },
 ];
 
 const hideLg = columnHideClass("lg");
@@ -408,12 +408,13 @@ export default function QuizzesPage() {
                       {episodeTitle}
                     </p>
                   </td>
-                  <td className={`${cellPad} align-top`}>
+                  <td className={`${cellPad} relative z-[1] align-top`}>
                     <PublishBadge published={quiz.isPublished ?? false} />
                   </td>
-                  <td className={`${cellPad} align-top`}>
+                  <td className="overflow-hidden px-2 py-2.5 align-top sm:py-3">
                     <RowActions
                       confirming={confirmDeleteId === quiz.id}
+                      deleting={saving && confirmDeleteId === quiz.id}
                       onEdit={() => void startEdit(quiz.id)}
                       onAskDelete={() => askDelete(quiz.id)}
                       onCancelDelete={cancelDelete}

@@ -233,6 +233,22 @@ export function chancesForForm(
   return WORD_PUZZLE_DEFAULT_CHANCES;
 }
 
+/** Tray letters for save. Always an anagram of the hidden word. */
+export function puzzleLettersForSave(word: string): string[] {
+  const letters = normalizePuzzleWord(word).split("");
+  if (letters.length < 2 || new Set(letters).size < 2) return letters;
+
+  const next = [...letters];
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [next[index], next[swap]] = [next[swap], next[index]];
+  }
+  if (next.join("") === letters.join("")) {
+    [next[0], next[1]] = [next[1], next[0]];
+  }
+  return next;
+}
+
 export function validateWordPuzzle(
   word: string,
   chances: number
