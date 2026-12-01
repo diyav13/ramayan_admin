@@ -27,3 +27,17 @@ export function useDebouncedValue<T>(value: T, delay = 400): T {
 
   return debounced;
 }
+
+/** Skeleton only before the first successful list. Later searches keep the rows. */
+export function listLoadFlags(
+  loading: boolean,
+  hasLoadedOnce: boolean,
+  searchInput: string,
+  searchTerm: string
+) {
+  return {
+    initialLoading: loading && !hasLoadedOnce,
+    isSearching:
+      searchInput.trim() !== searchTerm || (loading && hasLoadedOnce),
+  };
+}

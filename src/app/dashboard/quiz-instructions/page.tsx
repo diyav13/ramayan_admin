@@ -106,7 +106,8 @@ export default function QuizInstructionsPage() {
     );
   }
 
-  const subtitle = quizInstructions.loading
+  const showSkeleton = quizInstructions.initialLoading;
+  const subtitle = showSkeleton
     ? "Loading quiz instructions…"
     : `${pluralize(quizInstructions.totalCount, "quiz instruction")} total`;
 
@@ -121,7 +122,7 @@ export default function QuizInstructionsPage() {
         subtitle={subtitle}
         actionLabel="Add Quiz Instruction"
         onAction={quizInstructions.startCreate}
-        actionDisabled={quizInstructions.loading}
+        actionDisabled={showSkeleton}
       />
 
       <InfoFiltersBar
@@ -129,14 +130,15 @@ export default function QuizInstructionsPage() {
         onSearchChange={quizInstructions.setSearchInput}
         onSearchClear={quizInstructions.clearSearch}
         placeholder="Search instructions…"
-        disabled={quizInstructions.loading}
+        disabled={showSkeleton}
+        loading={quizInstructions.isSearching}
       />
 
       {quizInstructions.error && (
         <ErrorBanner message={quizInstructions.error} />
       )}
 
-      {quizInstructions.loading ? (
+      {showSkeleton ? (
         <QuizInstructionsTableSkeleton />
       ) : quizInstructions.items.length === 0 ? (
         <ListState

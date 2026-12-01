@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import {
+  listLoadFlags,
+  useDebouncedValue,
+} from "@/hooks/useDebouncedValue";
 import { useEditorState } from "@/hooks/useEditorState";
 import { useMutationState } from "@/hooks/useMutationState";
 import { createInflightDedupe } from "@/lib/api/inflight";
@@ -102,6 +105,11 @@ export function useCharacters() {
           pagination: result.pagination ?? null,
         };
         charactersCache.set(payload, fetchKey);
+        const totalPages = payload.pagination?.totalPages ?? 1;
+        if (payload.items.length === 0 && pageToLoad > totalPages) {
+          setPage(totalPages);
+          return;
+        }
         setItems(payload.items);
         setPagination(payload.pagination);
       } catch (err) {
@@ -206,9 +214,7 @@ export function useCharacters() {
     page,
     setPage,
     loading,
-    initialLoading: loading && !hasLoadedOnce,
-    isSearching:
-      searchInput.trim() !== searchTerm || (loading && hasLoadedOnce),
+    ...listLoadFlags(loading, hasLoadedOnce, searchInput, searchTerm),
     saving: mutation.saving,
     error: error ?? mutation.error,
     editingItem: editor.editingItem,

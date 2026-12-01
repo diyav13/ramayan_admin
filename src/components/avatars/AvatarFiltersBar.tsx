@@ -7,11 +7,13 @@ export function AvatarFiltersBar({
   onSearchChange,
   onSearchClear,
   disabled = false,
+  loading = false,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
   onSearchClear: () => void;
   disabled?: boolean;
+  loading?: boolean;
 }) {
   return (
     <SearchInput
@@ -20,6 +22,7 @@ export function AvatarFiltersBar({
       onClear={onSearchClear}
       placeholder="Search avatars…"
       disabled={disabled}
+      loading={loading}
     />
   );
 }

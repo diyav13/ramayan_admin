@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import {
+  listLoadFlags,
+  useDebouncedValue,
+} from "@/hooks/useDebouncedValue";
 import { useEditorState } from "@/hooks/useEditorState";
 import { useMutationState } from "@/hooks/useMutationState";
 import { createInflightDedupe } from "@/lib/api/inflight";
@@ -194,9 +197,7 @@ export function useEvents() {
     page,
     setPage,
     loading,
-    initialLoading: loading && !hasLoadedOnce,
-    isSearching:
-      searchInput.trim() !== searchTerm || (loading && hasLoadedOnce),
+    ...listLoadFlags(loading, hasLoadedOnce, searchInput, searchTerm),
     saving: mutation.saving,
     error: error ?? mutation.error,
     editingItem: editor.editingItem,

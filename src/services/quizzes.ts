@@ -1,12 +1,15 @@
 import { api } from "@/lib/api";
 import { paths } from "@/lib/api/paths";
 import { buildQuery } from "@/lib/api/query";
-import { DEFAULT_LIMIT, DEFAULT_PAGE } from "@/lib/pagination";
-import type { PaginatedResult } from "@/types/api";
+import {
+  DEFAULT_LIMIT,
+  DEFAULT_PAGE,
+  normalizePaginatedResult,
+} from "@/lib/pagination";
 import type {
+  AdminQuizListingResponse,
   CreateQuizInput,
   Quiz,
-  QuizListItem,
   QuizListParams,
   UpdateQuizInput,
 } from "@/types/quiz";
@@ -26,10 +29,39 @@ function toListQuery(params: QuizListParams): string {
 }
 
 export const quizService = {
-  list: (
+  /**
+   * One call for the quiz page: questions plus chapter and episode catalogs.
+   */
+  adminListing: (
     params: QuizListParams = {}
-  ): Promise<PaginatedResult<QuizListItem>> =>
-    api.list<QuizListItem>(`${paths.quizzes.root}${toListQuery(params)}`),
+  ): Promise<AdminQuizListingResponse> =>
+    api
+      .get<AdminQuizListingResponse>(
+        `${paths.quizzes.adminListing}${toListQuery(params)}`
+      )
+      .then((result) => {
+        const usePagination = !params.chapterId && !params.episodeId;
+        const paged = normalizePaginatedResult(
+          {
+            data: result.quizzes ?? [],
+            pagination: result.pagination ?? undefined,
+          },
+          usePagination
+            ? {
+                page: params.page ?? DEFAULT_PAGE,
+                limit: params.limit ?? DEFAULT_LIMIT,
+              }
+            : undefined
+        );
+
+        return {
+          ...result,
+          quizzes: paged.data,
+          pagination: paged.pagination ?? result.pagination ?? null,
+          chapters: result.chapters ?? [],
+          episodes: result.episodes ?? [],
+        };
+      }),
 
   getById: (id: string) => api.get<Quiz>(paths.quizzes.byId(id)),
 

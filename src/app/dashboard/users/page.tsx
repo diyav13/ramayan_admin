@@ -102,6 +102,8 @@ export default function UsersPage() {
     page,
     setPage,
     loading,
+    initialLoading,
+    isSearching,
     saving,
     error,
     editingItem,
@@ -143,7 +145,7 @@ export default function UsersPage() {
       <PageHeader
         title="User Management"
         subtitle={
-          loading
+          initialLoading
             ? "Loading users…"
             : `${pluralize(totalCount, "user")} total`
         }
@@ -153,12 +155,13 @@ export default function UsersPage() {
         search={searchInput}
         onSearchChange={setSearchInput}
         onSearchClear={clearSearch}
-        disabled={loading}
+        disabled={initialLoading}
+        loading={isSearching}
       />
 
       {error && <ErrorBanner message={error} />}
 
-      {loading ? (
+      {initialLoading ? (
         <UsersTableSkeleton />
       ) : items.length === 0 ? (
         <ListState

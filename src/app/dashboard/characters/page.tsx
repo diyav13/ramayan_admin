@@ -224,8 +224,13 @@ export default function CharactersPage() {
     ? `Showing ${characters.pageRange.from}–${characters.pageRange.to} of ${characters.totalCount}`
     : undefined;
 
+  function handlePageChange(nextPage: number) {
+    characters.setPage(nextPage);
+    document.querySelector("main")?.scrollTo({ top: 0 });
+  }
+
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-3 sm:space-y-5">
+    <div className="mx-auto w-full max-w-6xl space-y-3 pb-8 sm:space-y-5 sm:pb-10">
       <PageHeader
         title="Characters"
         subtitle={subtitle}
@@ -274,9 +279,10 @@ export default function CharactersPage() {
             <Pagination
               pagination={characters.pagination}
               page={characters.page}
-              onPageChange={characters.setPage}
+              onPageChange={handlePageChange}
               loading={characters.loading}
               summary={paginationSummary}
+              persist
             />
           )}
         </div>

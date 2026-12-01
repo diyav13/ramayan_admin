@@ -21,6 +21,7 @@ export function QuizFiltersBar({
   onTypeChange,
   typeOptions,
   disabled = false,
+  loading = false,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
@@ -35,6 +36,7 @@ export function QuizFiltersBar({
   onTypeChange: (value: QuizType | "") => void;
   typeOptions: readonly ChapterFilterOption[];
   disabled?: boolean;
+  loading?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3">
@@ -44,6 +46,7 @@ export function QuizFiltersBar({
         onClear={onSearchClear}
         placeholder="Search questions…"
         disabled={disabled}
+        loading={loading}
       />
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
         <ChapterFilterSelect

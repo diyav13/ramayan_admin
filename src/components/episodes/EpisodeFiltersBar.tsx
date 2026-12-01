@@ -14,6 +14,7 @@ export function EpisodeFiltersBar({
   onChapterChange,
   chapterOptions,
   disabled = false,
+  loading = false,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
@@ -22,6 +23,7 @@ export function EpisodeFiltersBar({
   onChapterChange: (value: string) => void;
   chapterOptions: readonly ChapterFilterOption[];
   disabled?: boolean;
+  loading?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2.5 sm:gap-3 sm:flex-row sm:items-center">
@@ -32,6 +34,7 @@ export function EpisodeFiltersBar({
           onClear={onSearchClear}
           placeholder="Search episodes by title…"
           disabled={disabled}
+          loading={loading}
         />
       </div>
       <ChapterFilterSelect

@@ -7,11 +7,13 @@ export function UserFiltersBar({
   onSearchChange,
   onSearchClear,
   disabled = false,
+  loading = false,
 }: {
   search: string;
   onSearchChange: (value: string) => void;
   onSearchClear: () => void;
   disabled?: boolean;
+  loading?: boolean;
 }) {
   return (
     <SearchInput
@@ -20,6 +22,7 @@ export function UserFiltersBar({
       onClear={onSearchClear}
       placeholder="Search name, email, or phone…"
       disabled={disabled}
+      loading={loading}
     />
   );
 }
