@@ -17,6 +17,7 @@ import { InfoFiltersBar } from "@/components/information/InfoFiltersBar";
 import { ListState } from "@/components/ListState";
 import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
+import { RelationshipGraphEditor } from "@/components/relationships/RelationshipGraphEditor";
 import { useCharacters } from "@/hooks/useCharacters";
 import { getErrorMessage } from "@/lib/api/errors";
 import {
@@ -25,6 +26,7 @@ import {
 } from "@/lib/catalog/options";
 import { pluralize } from "@/lib/utils";
 import type {
+  Character,
   CreateCharacterInput,
   UpdateCharacterInput,
 } from "@/types/character";
@@ -88,6 +90,14 @@ export default function CharactersPage() {
   const [locationCatalog, setLocationCatalog] = useState<Location[]>([]);
   const [eventCatalog, setEventCatalog] = useState<Event[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [relationshipsCharacter, setRelationshipsCharacter] =
+    useState<Character | null>(null);
+
+  function openRelationships(id: string) {
+    const row = characters.items.find((item) => item.id === id);
+    if (!row) return;
+    setRelationshipsCharacter(row);
+  }
 
   useEffect(() => {
     if (!characters.isEditing) return;
@@ -139,6 +149,23 @@ export default function CharactersPage() {
     [eventCatalog]
   );
 
+  if (relationshipsCharacter) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <RelationshipGraphEditor
+          character={relationshipsCharacter}
+          onBack={() => setRelationshipsCharacter(null)}
+          onMapExistsChange={(exists) => {
+            characters.setHasRelationshipMap(relationshipsCharacter.id, exists);
+            setRelationshipsCharacter((current) =>
+              current ? { ...current, hasRelationshipMap: exists } : current
+            );
+          }}
+        />
+      </div>
+    );
+  }
+
   if (characters.isEditing) {
     const entity = characters.editingItem;
 
@@ -176,6 +203,13 @@ export default function CharactersPage() {
             }
           }}
           onCancel={characters.closeEditor}
+          onManageRelationships={
+            entity
+              ? () => {
+                  setRelationshipsCharacter(entity);
+                }
+              : undefined
+          }
         />
       </EditView>
     );
@@ -232,6 +266,7 @@ export default function CharactersPage() {
             onConfirmDelete={(id) => {
               void characters.deleteCharacter(id);
             }}
+            onRelationships={openRelationships}
             embedded
           />
 

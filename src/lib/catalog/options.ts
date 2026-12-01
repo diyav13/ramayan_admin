@@ -17,7 +17,7 @@ const locationsCatalogCache = createSessionCache<Location[]>(
   "catalog:locations"
 );
 const charactersCatalogCache = createSessionCache<Character[]>(
-  "catalog:characters"
+  "catalog:characters:v3"
 );
 const eventsCatalogCache = createSessionCache<Event[]>("catalog:events");
 

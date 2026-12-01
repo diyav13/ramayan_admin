@@ -110,7 +110,8 @@ async function uploadChapterThumbnail(
 }
 
 /**
- * Upload quiz image-sequence frame via same-origin BFF (presign + S3 PUT).
+ * Upload a quiz image to S3 via the same-origin BFF (presign + PUT).
+ * Shared by image-sequence frames and memory-match portraits.
  */
 async function uploadQuizImage(
   file: File,

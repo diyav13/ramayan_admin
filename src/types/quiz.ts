@@ -1,6 +1,15 @@
-export type QuizType = "TRUE_FALSE" | "MCQ" | "IMAGE_SEQUENCE";
+export type QuizType =
+  | "TRUE_FALSE"
+  | "MCQ"
+  | "IMAGE_SEQUENCE"
+  | "MEMORY_MATCH"
+  | "WORD_PUZZLE";
 
-/** One frame in an IMAGE_SEQUENCE question. */
+/**
+ * IMAGE_SEQUENCE: one frame in the correct order.
+ * MEMORY_MATCH: one character. The learner sees two copies of this card.
+ * `text` is the character name shown on the face.
+ */
 export interface QuizImageSequenceItem {
   imageUrl: string;
   text?: string;
@@ -17,11 +26,17 @@ export interface Quiz {
    * TRUE_FALSE: boolean
    * MCQ: correct option index
    * IMAGE_SEQUENCE: correct order of image indices (0..n-1)
+   * MEMORY_MATCH: tries allowed. Each miss costs one.
+   * WORD_PUZZLE: the hidden word
    */
-  answer: boolean | number | number[];
+  answer: boolean | number | number[] | string;
   /** MCQ options. */
   options?: string[];
-  /** IMAGE_SEQUENCE frames in correct answer order. */
+  /** Older records may include a tray. The app shuffles; admin does not set it. */
+  letters?: string[];
+  /** WORD_PUZZLE wrong checks allowed before reveal. */
+  chances?: number;
+  /** IMAGE_SEQUENCE frames, or MEMORY_MATCH characters (portrait + name). */
   items?: QuizImageSequenceItem[];
   /** @deprecated Legacy — use `items`. */
   images?: string[];
@@ -48,8 +63,10 @@ export interface QuizListItem {
   question: string;
   description: string | null;
   /** Omitted on list summaries — present after getById / create / update. */
-  answer?: boolean | number | number[];
+  answer?: boolean | number | number[] | string;
   options?: string[];
+  letters?: string[];
+  chances?: number;
   items?: QuizImageSequenceItem[];
   /** @deprecated Legacy — use `items`. */
   images?: string[];
@@ -81,9 +98,16 @@ export interface CreateQuizInput {
   type: QuizType;
   question: string;
   description?: string;
-  /** Required for TRUE_FALSE and MCQ; omitted for IMAGE_SEQUENCE (order is in `items`). */
-  answer?: boolean | number | number[];
+  /**
+   * TRUE_FALSE / MCQ: the correct answer.
+   * MEMORY_MATCH: tries allowed.
+   * WORD_PUZZLE: the hidden word.
+   * Omitted for IMAGE_SEQUENCE (order is in `items`).
+   */
+  answer?: boolean | number | number[] | string;
   options?: string[];
+  /** WORD_PUZZLE wrong checks allowed. The app shuffles the letters. */
+  chances?: number;
   items?: QuizImageSequenceItem[];
   isPublished?: boolean;
 }

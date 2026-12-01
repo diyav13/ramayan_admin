@@ -6,13 +6,24 @@ import { ChapterSelectField } from "@/components/chapters/ChapterSelectField";
 import type { ChapterSelectOption } from "@/components/chapters/ChapterSelectField";
 import { QuizImageSequenceField } from "@/components/quizzes/QuizImageSequenceField";
 import { QuizMcqOptionsField } from "@/components/quizzes/QuizMcqOptionsField";
+import { QuizMemoryMatchField } from "@/components/quizzes/QuizMemoryMatchField";
+import { QuizWordPuzzleField } from "@/components/quizzes/QuizWordPuzzleField";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { DarkSelectField } from "@/components/ui/DarkSelectField";
 import { Textarea } from "@/components/ui/Textarea";
 import {
+  chancesForForm,
+  memoryPairsForForm,
+  memoryTriesForForm,
+  QUIZ_TYPE_OPTIONS,
   quizItemsForForm,
   resolveItemsForSave,
+  resolveMemoryPairsForSave,
+  validateMemoryMatch,
+  validateWordPuzzle,
+  wordForForm,
   type QuizImageSequenceFormItem,
+  type QuizMemoryPairFormItem,
 } from "@/lib/quizzes";
 import { optionalField, readCheckbox, readText } from "@/lib/utils";
 import type {
@@ -21,12 +32,6 @@ import type {
   QuizType,
   UpdateQuizInput,
 } from "@/types/quiz";
-
-const QUIZ_TYPE_OPTIONS = [
-  { value: "TRUE_FALSE", label: "True / False" },
-  { value: "MCQ", label: "MCQ" },
-  { value: "IMAGE_SEQUENCE", label: "Image sequence" },
-] as const;
 
 const TRUE_FALSE_OPTIONS = [
   { value: "true", label: "True" },
@@ -52,7 +57,11 @@ function buildQuizPayload(
   type: QuizType,
   mcqOptions: string[],
   mcqAnswer: string,
-  sequenceItems: QuizImageSequenceFormItem[]
+  sequenceItems: QuizImageSequenceFormItem[],
+  memoryPairs: QuizMemoryPairFormItem[],
+  memoryTries: number,
+  puzzleWord: string,
+  puzzleChances: number
 ): CreateQuizInput | UpdateQuizInput {
   const base = {
     episodeId: readText(form, "episodeId"),
@@ -76,6 +85,28 @@ function buildQuizPayload(
       ...base,
       options,
       answer: answerIndex >= 0 ? answerIndex : 0,
+    };
+  }
+
+  if (type === "MEMORY_MATCH") {
+    return {
+      episodeId: base.episodeId,
+      type,
+      question: base.question,
+      isPublished: base.isPublished,
+      items: resolveMemoryPairsForSave(memoryPairs),
+      answer: memoryTries,
+    };
+  }
+
+  if (type === "WORD_PUZZLE") {
+    return {
+      episodeId: base.episodeId,
+      type,
+      question: base.question,
+      isPublished: base.isPublished,
+      answer: puzzleWord,
+      chances: puzzleChances,
     };
   }
 
@@ -119,7 +150,7 @@ export function QuizForm({
 
   const [chapterId, setChapterId] = useState(initialChapterId);
   const [episodeId, setEpisodeId] = useState(quiz?.episodeId ?? "");
-  const [type, setType] = useState<QuizType>(quiz?.type ?? "TRUE_FALSE");
+  const [type, setType] = useState<QuizType | "">(quiz?.type ?? "");
   const [mcqOptions, setMcqOptions] = useState<string[]>(
     quiz?.options && quiz.options.length >= 2 ? quiz.options : ["", ""]
   );
@@ -127,6 +158,13 @@ export function QuizForm({
   const [sequenceItems, setSequenceItems] = useState<QuizImageSequenceFormItem[]>(
     () => quizItemsForForm(quiz)
   );
+  const [memoryPairs, setMemoryPairs] = useState<QuizMemoryPairFormItem[]>(() =>
+    memoryPairsForForm(quiz)
+  );
+  const [memoryTries, setMemoryTries] = useState(() => memoryTriesForForm(quiz));
+  const [puzzleWord, setPuzzleWord] = useState(() => wordForForm(quiz));
+  const [puzzleChances, setPuzzleChances] = useState(() => chancesForForm(quiz));
+  const [question, setQuestion] = useState(quiz?.question ?? "");
   const [imageUploading, setImageUploading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -170,6 +208,11 @@ export function QuizForm({
       );
       setMcqAnswer(mcqAnswerText(quiz));
       setSequenceItems(quizItemsForForm(quiz));
+      setMemoryPairs(memoryPairsForForm(quiz));
+      setMemoryTries(memoryTriesForForm(quiz));
+      setPuzzleWord(wordForForm(quiz));
+      setPuzzleChances(chancesForForm(quiz));
+      setQuestion(quiz.question ?? "");
     }
   }, [creating, quiz]);
 
@@ -200,6 +243,10 @@ export function QuizForm({
     }
     if (!episodeId) {
       setFormError("Please select an episode.");
+      return;
+    }
+    if (!type) {
+      setFormError("Please choose a question type.");
       return;
     }
 
@@ -234,9 +281,39 @@ export function QuizForm({
       }
     }
 
+    if (type === "MEMORY_MATCH") {
+      if (imageUploading) {
+        setFormError("Please wait for portrait uploads to finish.");
+        return;
+      }
+      const memoryError = validateMemoryMatch(memoryPairs, memoryTries);
+      if (memoryError) {
+        setFormError(memoryError);
+        return;
+      }
+    }
+
+    if (type === "WORD_PUZZLE") {
+      const puzzleError = validateWordPuzzle(puzzleWord, puzzleChances);
+      if (puzzleError) {
+        setFormError(puzzleError);
+        return;
+      }
+    }
+
     const form = new FormData(event.currentTarget);
     await onSave(
-      buildQuizPayload(form, type, mcqOptions, mcqAnswer, sequenceItems)
+      buildQuizPayload(
+        form,
+        type,
+        mcqOptions,
+        mcqAnswer,
+        sequenceItems,
+        memoryPairs,
+        memoryTries,
+        puzzleWord,
+        puzzleChances
+      )
     );
   }
 
@@ -282,20 +359,23 @@ export function QuizForm({
       <DarkSelectField
         label="Question type"
         name="type"
-        options={[...QUIZ_TYPE_OPTIONS]}
+        options={QUIZ_TYPE_OPTIONS}
         value={type}
         onChange={(nextType) => setType(nextType as QuizType)}
-        required
+        placeholder="Choose a question type"
       />
 
-      <Textarea
-        label="Question"
-        name="question"
-        defaultValue={quiz?.question ?? ""}
-        required
-        rows={3}
-        placeholder="Enter quiz question"
-      />
+      {type ? (
+        <Textarea
+          label="Question"
+          name="question"
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          required
+          rows={3}
+          placeholder="Enter quiz question"
+        />
+      ) : null}
 
       {type === "TRUE_FALSE" && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -329,21 +409,47 @@ export function QuizForm({
         />
       )}
 
-      <Textarea
-        label="Description"
-        name="description"
-        defaultValue={quiz?.description ?? ""}
-        rows={2}
-        placeholder="Enter optional explanation shown after answering"
-      />
-
-      <div className="pb-1">
-        <Checkbox
-          label="Published"
-          name="isPublished"
-          defaultChecked={quiz?.isPublished ?? false}
+      {type === "MEMORY_MATCH" && (
+        <QuizMemoryMatchField
+          pairs={memoryPairs}
+          tries={memoryTries}
+          onPairsChange={setMemoryPairs}
+          onTriesChange={setMemoryTries}
+          chapterId={chapterId}
+          episodeId={episodeId}
+          questionId={quiz?.id}
+          onUploadingChange={setImageUploading}
         />
-      </div>
+      )}
+
+      {type === "WORD_PUZZLE" && (
+        <QuizWordPuzzleField
+          word={puzzleWord}
+          chances={puzzleChances}
+          onWordChange={setPuzzleWord}
+          onChancesChange={setPuzzleChances}
+        />
+      )}
+
+      {type && type !== "MEMORY_MATCH" && type !== "WORD_PUZZLE" ? (
+        <Textarea
+          label="Description"
+          name="description"
+          defaultValue={quiz?.description ?? ""}
+          rows={2}
+          placeholder="Enter optional explanation shown after answering"
+        />
+      ) : null}
+
+      {type ? (
+        <div className="pb-1">
+          <Checkbox
+            label="Published"
+            name="isPublished"
+            defaultChecked={quiz?.isPublished ?? false}
+          />
+        </div>
+      ) : null}
 
       {formError ? <p className="text-sm text-red-400">{formError}</p> : null}
 

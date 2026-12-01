@@ -50,6 +50,10 @@ function quizTypeShortLabel(type: string): string {
       return "MCQ";
     case "IMAGE_SEQUENCE":
       return "Sequence";
+    case "MEMORY_MATCH":
+      return "Match";
+    case "WORD_PUZZLE":
+      return "Jumble";
     default:
       return type;
   }
@@ -221,6 +225,8 @@ export default function QuizzesPage() {
     { value: "TRUE_FALSE", label: "True / False" },
     { value: "MCQ", label: "MCQ" },
     { value: "IMAGE_SEQUENCE", label: "Image sequence" },
+    { value: "MEMORY_MATCH", label: "Memory match" },
+    { value: "WORD_PUZZLE", label: "Word puzzle" },
   ];
 
   const paginationSummary =

@@ -36,6 +36,8 @@ type CharacterFormProps = {
   creating: boolean;
   onSave: (payload: CreateCharacterInput | UpdateCharacterInput) => Promise<void>;
   onCancel: () => void;
+  /** Opens the per-character relationship map editor (existing characters only). */
+  onManageRelationships?: () => void;
 };
 
 export function CharacterForm({
@@ -46,6 +48,7 @@ export function CharacterForm({
   creating,
   onSave,
   onCancel,
+  onManageRelationships,
 }: CharacterFormProps) {
   const [imageUrl, setImageUrl] = useState(character?.imageUrl ?? "");
   const [imageUploading, setImageUploading] = useState(false);
@@ -255,7 +258,7 @@ export function CharacterForm({
         <Field
           label="Relationships *"
           htmlFor="character-relationships"
-          description="Short intro under Relationships. The relationship graph is managed separately."
+          description="Short intro under Relationships on the app. The map of people is managed separately."
         >
           <textarea
             id="character-relationships"
@@ -267,6 +270,37 @@ export function CharacterForm({
             className={`${controlClass} resize-none px-4 py-3`}
           />
         </Field>
+
+        {!creating && onManageRelationships ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-[var(--gold)]/25 bg-[var(--gold)]/5 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-white">
+                  Relationship map
+                </p>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${
+                    character?.hasRelationshipMap
+                      ? "bg-[var(--gold)]/15 text-[var(--gold)]"
+                      : "bg-white/8 text-[var(--text-muted)]"
+                  }`}
+                >
+                  {character?.hasRelationshipMap ? "Has map" : "No map"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Add family and allies as a list — preview matches the app graph.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onManageRelationships}
+              className="inline-flex h-10 shrink-0 items-center justify-center rounded border border-[var(--gold)]/40 bg-[var(--gold)]/15 px-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--gold)] transition hover:bg-[var(--gold)]/25"
+            >
+              Manage map
+            </button>
+          </div>
+        ) : null}
       </FormSection>
 
       <FormSection

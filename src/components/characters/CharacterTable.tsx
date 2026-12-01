@@ -8,7 +8,7 @@ export const characterColumns = [
   { label: "Character" },
   { label: "Places", hideBelow: "md" as const, width: "11rem" },
   { label: "Key event", hideBelow: "lg" as const, width: "12rem" },
-  { label: "Actions", align: "right" as const, width: "6.5rem" },
+  { label: "Actions", align: "right" as const, width: "8rem" },
 ];
 
 export const characterHideMd = columnHideClass("md");
@@ -26,6 +26,7 @@ type CharacterTableProps = {
   onAskDelete: (id: string) => void;
   onCancelDelete: () => void;
   onConfirmDelete: (id: string) => void;
+  onRelationships?: (id: string) => void;
   embedded?: boolean;
 };
 
@@ -52,6 +53,26 @@ function CharacterThumb({
   );
 }
 
+function RelationshipMapFlag({
+  hasMap,
+}: {
+  hasMap: boolean | undefined;
+}) {
+  const saved = hasMap === true;
+  return (
+    <span
+      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] ${
+        saved
+          ? "bg-[var(--gold)]/15 text-[var(--gold)]"
+          : "bg-white/8 text-[var(--text-muted)]"
+      }`}
+      title={saved ? "Relationship map saved" : "No relationship map yet"}
+    >
+      {saved ? "Has map" : "No map"}
+    </span>
+  );
+}
+
 function placeSummary(character: Character): string {
   if (!character.locations?.length) return "—";
   const names = character.locations.map((l) => l.name);
@@ -66,6 +87,7 @@ export function CharacterTable({
   onAskDelete,
   onCancelDelete,
   onConfirmDelete,
+  onRelationships,
   embedded = false,
 }: CharacterTableProps) {
   const table = (
@@ -85,12 +107,15 @@ export function CharacterTable({
               <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
                 <CharacterThumb name={item.name} imageUrl={item.imageUrl} />
                 <div className="min-w-0 flex-1 pr-1">
-                  <p
-                    className="truncate text-[0.9375rem] font-semibold capitalize leading-snug tracking-[-0.01em] text-white sm:text-base"
-                    title={item.name}
-                  >
-                    {item.name}
-                  </p>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <p
+                      className="truncate text-[0.9375rem] font-semibold capitalize leading-snug tracking-[-0.01em] text-white sm:text-base"
+                      title={item.name}
+                    >
+                      {item.name}
+                    </p>
+                    <RelationshipMapFlag hasMap={item.hasRelationshipMap} />
+                  </div>
                   <p
                     className="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-[var(--text-muted)] sm:text-xs"
                     title={subtitle ?? undefined}
@@ -130,6 +155,11 @@ export function CharacterTable({
                 onAskDelete={() => onAskDelete(item.id)}
                 onCancelDelete={onCancelDelete}
                 onConfirmDelete={() => onConfirmDelete(item.id)}
+                onRelationships={
+                  onRelationships
+                    ? () => onRelationships(item.id)
+                    : undefined
+                }
               />
             </td>
           </tr>

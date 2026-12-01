@@ -34,6 +34,8 @@ export interface Character {
   eventIds?: string[];
   episodeCount?: number;
   eventCount?: number;
+  /** True when a relationship map is saved for this character. */
+  hasRelationshipMap?: boolean;
   createdAt: string;
   updatedAt: string;
 }
