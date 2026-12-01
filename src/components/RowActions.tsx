@@ -10,6 +10,7 @@ type RowActionsProps = {
   onCancelDelete: () => void;
   onEpisodes?: () => void;
   onQuizzes?: () => void;
+  onRelationships?: () => void;
 };
 
 const iconButtonClass =
@@ -23,6 +24,7 @@ export function RowActions({
   onCancelDelete,
   onEpisodes,
   onQuizzes,
+  onRelationships,
 }: RowActionsProps) {
   if (confirming) {
     return (
@@ -71,6 +73,17 @@ export function RowActions({
           className={`${iconButtonClass} border-[var(--gold)]/30 text-[var(--gold)] hover:bg-[var(--gold)]/10`}
         >
           <EpisodesIcon />
+        </button>
+      ) : null}
+      {onRelationships ? (
+        <button
+          type="button"
+          onClick={onRelationships}
+          aria-label="Relationship map"
+          title="Relationship map"
+          className={`${iconButtonClass} border-[var(--gold)]/30 text-[var(--gold)] hover:bg-[var(--gold)]/10`}
+        >
+          <RelationshipsIcon />
         </button>
       ) : null}
       <button
@@ -175,6 +188,29 @@ function EpisodesIcon() {
       <path d="M3 6h.01" />
       <path d="M3 12h.01" />
       <path d="M3 18h.01" />
+    </svg>
+  );
+}
+
+function RelationshipsIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="7" r="3" />
+      <circle cx="5.5" cy="18" r="2.5" />
+      <circle cx="18.5" cy="18" r="2.5" />
+      <path d="M12 10v3" />
+      <path d="M12 13 7 16" />
+      <path d="m12 13 5 3" />
     </svg>
   );
 }

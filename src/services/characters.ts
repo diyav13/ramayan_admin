@@ -22,7 +22,7 @@ function toListQuery(params: CharacterListParams): string {
 }
 
 export const characterService = {
-  list: (
+  list: async (
     params: CharacterListParams = {}
   ): Promise<PaginatedResult<Character>> =>
     api.list<Character>(`${paths.characters.root}${toListQuery(params)}`),

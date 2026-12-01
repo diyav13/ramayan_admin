@@ -47,6 +47,8 @@ export const paths = {
   characters: {
     root: "/characters",
     byId: (id: string) => `/characters/${id}`,
+    /** Per-character relationship map: GET, POST create, PUT update, DELETE reset. */
+    relationships: (id: string) => `/characters/${id}/relationships`,
   },
   locations: {
     root: "/locations",

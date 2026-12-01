@@ -155,6 +155,34 @@ export function useCharacters() {
     );
   };
 
+  const setHasRelationshipMap = useCallback(
+    (id: string, hasRelationshipMap: boolean) => {
+      const apply = (list: Character[]) =>
+        list.map((item) =>
+          item.id === id ? { ...item, hasRelationshipMap } : item
+        );
+
+      setItems((prev) => apply(prev));
+
+      if (editor.editingItem?.id === id) {
+        editor.startEdit({ ...editor.editingItem, hasRelationshipMap });
+      }
+
+      const fetchKey = `characters:${page}:${searchTerm}`;
+      const cached = charactersCache.get(fetchKey);
+      if (cached) {
+        charactersCache.set(
+          {
+            items: apply(cached.data.items),
+            pagination: cached.data.pagination,
+          },
+          fetchKey
+        );
+      }
+    },
+    [editor, page, searchTerm]
+  );
+
   const deleteCharacter = async (id: string) => {
     await mutation.run(async () => {
       await characterService.remove(id);
@@ -193,6 +221,7 @@ export function useCharacters() {
     createCharacter,
     updateCharacter,
     deleteCharacter,
+    setHasRelationshipMap,
     askDelete: editor.askDelete,
     cancelDelete: editor.cancelDelete,
   };

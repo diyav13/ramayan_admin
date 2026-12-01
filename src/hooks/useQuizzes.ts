@@ -19,7 +19,11 @@ import {
   DEFAULT_LIMIT,
   totalFromPagination,
 } from "@/lib/pagination";
-import { quizItemsForForm } from "@/lib/quizzes";
+import {
+  MEMORY_MATCH_DEFAULT_TRIES,
+  quizItemsForForm,
+  WORD_PUZZLE_DEFAULT_CHANCES,
+} from "@/lib/quizzes";
 import { chapterService } from "@/services/chapters";
 import { episodeService } from "@/services/episodes";
 import { quizService } from "@/services/quizzes";
@@ -88,6 +92,8 @@ function toListItem(quiz: Quiz): QuizListItem {
     description: quiz.description,
     answer: quiz.answer,
     options: quiz.options,
+    letters: quiz.letters,
+    chances: quiz.chances,
     items: quiz.items,
     images: quiz.images,
     isPublished: quiz.isPublished,
@@ -105,8 +111,20 @@ function toEditableQuiz(quiz: Quiz | QuizListItem): Quiz {
     type: quiz.type,
     question: quiz.question,
     description: quiz.description,
-    answer: quiz.answer ?? (quiz.type === "TRUE_FALSE" ? false : 0),
+    answer:
+      quiz.answer ??
+      (quiz.type === "TRUE_FALSE"
+        ? false
+        : quiz.type === "MEMORY_MATCH"
+          ? MEMORY_MATCH_DEFAULT_TRIES
+          : quiz.type === "WORD_PUZZLE"
+            ? ""
+            : 0),
     options: quiz.options,
+    letters: quiz.letters,
+    chances:
+      quiz.chances ??
+      (quiz.type === "WORD_PUZZLE" ? WORD_PUZZLE_DEFAULT_CHANCES : undefined),
     items: quizItemsForForm(quiz).map((item) => ({
       imageUrl: item.imageUrl,
       text: item.text,
