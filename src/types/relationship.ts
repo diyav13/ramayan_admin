@@ -30,6 +30,18 @@ export interface CharacterRelationshipTie {
    * Negative = above, 0 = beside, positive = below.
    */
   generation: RelationshipGeneration;
+  /**
+   * Connector bend for the Figma-style S-curve (−1…1).
+   * 0 = default auto curve; positive/negative skews the arc.
+   */
+  curveBias?: number;
+  /** Fine position vs auto-layout (board px). */
+  offsetX?: number;
+  offsetY?: number;
+  /** One-liner on the map card (required on save). */
+  shortDescription?: string;
+  /** Body of the info pop-up (required on save). */
+  longDescription?: string;
   sortOrder: number;
 }
 
@@ -37,7 +49,17 @@ export interface CharacterRelationshipGraph {
   characterId: string;
   ties: CharacterRelationshipTie[];
   updatedAt: string;
+  /** Focus-node nudge vs auto-layout (board px). */
+  focusOffsetX?: number;
+  focusOffsetY?: number;
+  /** Line under the main character's name (required on save). */
+  focusShortDescription?: string;
+  /** Main character's info pop-up body (required on save). */
+  focusLongDescription?: string;
 }
+
+export const SHORT_DESCRIPTION_MAX = 120;
+export const LONG_DESCRIPTION_MAX = 2000;
 
 export type CharacterRelationshipTieInput = Omit<
   CharacterRelationshipTie,
@@ -52,8 +74,34 @@ export const RELATIONSHIP_CATEGORY_OPTIONS: {
   label: string;
 }[] = [
   { value: "family", label: "Family" },
-  { value: "allies", label: "Allies" },
+  { value: "allies", label: "Allies & Enemies" },
 ];
+
+/**
+ * Which row an `allies` tie sits on. Stored in `generation` so the API
+ * shape is unchanged: negative = allies (top bus), positive = enemies
+ * (bottom bus). 0 is legacy data and reads as an ally.
+ */
+export type AllianceSide = "ally" | "enemy";
+
+export const ALLIANCE_GENERATION: Record<AllianceSide, number> = {
+  ally: -1,
+  enemy: 1,
+};
+
+export function allianceSide(
+  tie: Pick<CharacterRelationshipTie, "generation">
+): AllianceSide {
+  return tie.generation > 0 ? "enemy" : "ally";
+}
+
+export const ALLIANCE_LABEL_SUGGESTIONS: Record<
+  AllianceSide,
+  readonly string[]
+> = {
+  ally: ["Ally", "Friend", "Companion", "Devotee", "Guru", "Mentor"],
+  enemy: ["Enemy", "Adversary", "Rival", "Nemesis"],
+};
 
 export const RELATIONSHIP_GENERATION_MIN = -4;
 export const RELATIONSHIP_GENERATION_MAX = 4;
@@ -82,28 +130,36 @@ const LABEL_HINTS: Record<
   husband: { generation: 0, category: "family" },
   brother: { generation: 0, category: "family" },
   sister: { generation: 0, category: "family" },
-  friend: { generation: 0, category: "allies" },
-  ally: { generation: 0, category: "allies" },
-  companion: { generation: 0, category: "allies" },
-  guru: { generation: 0, category: "allies" },
-  mentor: { generation: 0, category: "allies" },
+  friend: { generation: -1, category: "allies" },
+  ally: { generation: -1, category: "allies" },
+  companion: { generation: -1, category: "allies" },
+  devotee: { generation: -1, category: "allies" },
+  guru: { generation: -1, category: "allies" },
+  mentor: { generation: -1, category: "allies" },
+  enemy: { generation: 1, category: "allies" },
+  adversary: { generation: 1, category: "allies" },
+  rival: { generation: 1, category: "allies" },
+  nemesis: { generation: 1, category: "allies" },
   son: { generation: 1, category: "family" },
   daughter: { generation: 1, category: "family" },
   grandson: { generation: 2, category: "family" },
   granddaughter: { generation: 2, category: "family" },
 };
 
-function labelHint(label: string) {
-  return LABEL_HINTS[label.trim().toLowerCase()];
+/** Map position + group implied by a common label, if it is one. */
+export function relationshipLabelHint(
+  label: string
+): { generation: number; category: RelationshipCategory } | null {
+  return LABEL_HINTS[label.trim().toLowerCase()] ?? null;
 }
 
 /** Guess map position from a common relationship label. */
 export function guessGenerationFromLabel(label: string): number | null {
-  return labelHint(label)?.generation ?? null;
+  return relationshipLabelHint(label)?.generation ?? null;
 }
 
 export function guessCategoryFromLabel(label: string): RelationshipCategory {
-  return labelHint(label)?.category ?? "family";
+  return relationshipLabelHint(label)?.category ?? "family";
 }
 
 export const RELATIONSHIP_LABEL_SUGGESTIONS = [
@@ -123,9 +179,4 @@ export const RELATIONSHIP_LABEL_SUGGESTIONS = [
   "Granddaughter",
   "Father-in-law",
   "Mother-in-law",
-  "Guru",
-  "Friend",
-  "Ally",
-  "Companion",
-  "Mentor",
 ] as const;
