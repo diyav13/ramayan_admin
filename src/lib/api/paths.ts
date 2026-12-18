@@ -49,6 +49,15 @@ export const paths = {
     byId: (id: string) => `/characters/${id}`,
     /** Per-character relationship map: GET, POST create, PUT update, DELETE reset. */
     relationships: (id: string) => `/characters/${id}/relationships`,
+    /** Persists only main character map descriptions. */
+    relationshipFocus: (id: string) => `/characters/${id}/relationships/focus`,
+    /** Adds a single relationship connection (family or allies/enemies). */
+    relationshipTies: (id: string) => `/characters/${id}/relationships/ties`,
+    /** Updates or deletes a single relationship connection. */
+    relationshipTieById: (id: string, tieId: string) =>
+      `/characters/${id}/relationships/ties/${tieId}`,
+    /** Updates node offsets and/or connector arrow curve bias. */
+    relationshipLayout: (id: string) => `/characters/${id}/relationships/layout`,
   },
   locations: {
     root: "/locations",
