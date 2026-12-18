@@ -20,10 +20,8 @@ export interface Character {
   title: string | null;
   /** Explore detail meta (e.g. "IKSHVAKU DYNASTY · KOSALA"). */
   lineage: string | null;
-  /** Dive Deeper + Explore biography. */
+  /** HTML body for Explore character detail (biography, relationships, etc.). */
   description: string | null;
-  /** Explore relationships intro (no graph). */
-  relationshipsBlurb: string | null;
   imageUrl: string | null;
   keyEventId: string | null;
   keyEvent: CharacterKeyEventRef | null;
@@ -45,7 +43,6 @@ export interface CreateCharacterInput {
   title: string;
   lineage: string;
   description: string;
-  relationshipsBlurb: string;
   /** Required on create; send `null` on update to clear. */
   imageUrl?: string | null;
   /** Optional journey places. */
@@ -55,12 +52,11 @@ export interface CreateCharacterInput {
 }
 
 export type UpdateCharacterInput = Partial<
-  Omit<CreateCharacterInput, "description" | "title" | "lineage" | "relationshipsBlurb">
+  Omit<CreateCharacterInput, "description" | "title" | "lineage">
 > & {
   title?: string | null;
   lineage?: string | null;
   description?: string | null;
-  relationshipsBlurb?: string | null;
 };
 
 export interface CharacterListParams {

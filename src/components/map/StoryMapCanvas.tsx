@@ -401,7 +401,7 @@ export function StoryMapCanvas({
                   <MapMarkerPin
                     marker={marker}
                     selected={marker.id === selectedId}
-                    showLabel={marker.id === selectedId}
+                    showLabel={Boolean(marker.name.trim())}
                     pathIndex={pathIndexById.get(marker.id) ?? null}
                     onSelect={handleMarkerSelect}
                     onDragStart={handleDragStart}

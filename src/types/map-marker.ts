@@ -6,6 +6,8 @@ export type MapPoint = {
 
 export type MapMarkerKind = "place" | "journey";
 
+export type MapLabelSide = "left" | "right";
+
 /** Place = add & edit locations. Path = build Rama’s journey order. */
 export type MapTool = "place" | "path";
 
@@ -35,6 +37,8 @@ export type MapMarker = MapPoint & {
   /** Event ids shown as key-event rows on the detail screen (many allowed). */
   eventIds: string[];
   kind: MapMarkerKind;
+  /** Side of the pin where the glass label pill is shown. */
+  labelSide?: MapLabelSide;
   /** S3 public URL for the map pin icon (`assets/map/pins/...`). */
   imageUrl: string | null;
   /** S3 public URL for the place detail hero (`assets/map/details/...`). */
@@ -53,6 +57,7 @@ export type MapMarkerDraft = {
   characterIds: string[];
   eventIds: string[];
   kind: MapMarkerKind;
+  labelSide: MapLabelSide;
   imageUrl: string | null;
   detailImageUrl: string | null;
   xPercent: number;

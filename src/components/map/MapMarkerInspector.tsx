@@ -9,12 +9,17 @@ import { HtmlEditor } from "@/components/ui/HtmlEditor";
 import { Input } from "@/components/ui/Input";
 import { MultiSelect } from "@/components/ui/MultiSelect";
 import { Textarea } from "@/components/ui/Textarea";
-import { clampPercent } from "@/lib/map/placements";
+import { clampPercent, resolveMapLabelSide } from "@/lib/map/placements";
 import { isBlankHtml } from "@/lib/utils";
 import type { Character } from "@/types/character";
 import type { Event as StoryEvent } from "@/types/event";
 import type { Location } from "@/types/location";
-import type { MapMarker, MapMarkerDraft, MapMarkerKind } from "@/types/map-marker";
+import type {
+  MapLabelSide,
+  MapMarker,
+  MapMarkerDraft,
+  MapMarkerKind,
+} from "@/types/map-marker";
 
 function sameIdList(a: string[], b: string[]) {
   if (a.length !== b.length) return false;
@@ -29,6 +34,7 @@ function isDraftDirty(draft: MapMarkerDraft, marker: MapMarker): boolean {
     draft.description !== marker.description ||
     draft.bodyHtml !== marker.bodyHtml ||
     draft.kind !== marker.kind ||
+    draft.labelSide !== resolveMapLabelSide(marker) ||
     draft.imageUrl !== marker.imageUrl ||
     draft.detailImageUrl !== marker.detailImageUrl ||
     !sameIdList(draft.characterIds, marker.characterIds) ||
@@ -348,6 +354,33 @@ export function MapMarkerInspector({
                   key={value}
                   type="button"
                   onClick={() => patch({ kind: value as MapMarkerKind })}
+                  className={`rounded border px-3 py-2 text-xs font-medium tracking-wide transition ${
+                    active
+                      ? "border-[var(--gold)]/50 bg-[var(--gold)]/10 text-[var(--gold)]"
+                      : "border-white/10 bg-[var(--surface)] text-[var(--text-muted)] hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+
+        <Field label="Label side" htmlFor="marker-label-side">
+          <div className="grid grid-cols-2 gap-2" id="marker-label-side">
+            {(
+              [
+                ["left", "Left of pin"],
+                ["right", "Right of pin"],
+              ] as const
+            ).map(([value, label]) => {
+              const active = draft.labelSide === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => patch({ labelSide: value as MapLabelSide })}
                   className={`rounded border px-3 py-2 text-xs font-medium tracking-wide transition ${
                     active
                       ? "border-[var(--gold)]/50 bg-[var(--gold)]/10 text-[var(--gold)]"

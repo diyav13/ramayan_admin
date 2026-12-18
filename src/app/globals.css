@@ -132,13 +132,14 @@ button {
 
 /* Relationship map — shared Family + Allies/Enemies node type */
 .rel-map-focus-name {
-  display: block;
+  display: -webkit-box;
   width: 100%;
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: break-word;
   text-align: center;
   /* Figma Rel2/Focus — 26 SemiBold */
   font-size: 26px;

@@ -95,7 +95,11 @@ export function CharacterTable({
       {items.map((item) => {
         const subtitle =
           item.title?.trim() ||
-          item.description?.replace(/<[^>]+>/g, "").trim() ||
+          item.description
+            ?.replace(/<[^>]*>/g, " ")
+            .replace(/&nbsp;/g, " ")
+            .replace(/\s+/g, " ")
+            .trim() ||
           null;
 
         return (

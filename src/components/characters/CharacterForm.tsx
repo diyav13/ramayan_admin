@@ -7,9 +7,15 @@ import { DarkSelectField } from "@/components/ui/DarkSelectField";
 import { Field, controlClass } from "@/components/ui/Field";
 import { FlowGuide } from "@/components/ui/FlowGuide";
 import { FormSection } from "@/components/ui/FormSection";
+import { HtmlEditor } from "@/components/ui/HtmlEditor";
 import { Input } from "@/components/ui/Input";
 import { MultiSelect } from "@/components/ui/MultiSelect";
-import { nullableField, optionalField, readText } from "@/lib/utils";
+import {
+  isBlankHtml,
+  nullableField,
+  optionalField,
+  readText,
+} from "@/lib/utils";
 import type {
   Character,
   CreateCharacterInput,
@@ -52,6 +58,7 @@ export function CharacterForm({
 }: CharacterFormProps) {
   const [imageUrl, setImageUrl] = useState(character?.imageUrl ?? "");
   const [imageUploading, setImageUploading] = useState(false);
+  const [description, setDescription] = useState(character?.description ?? "");
   const [locationIds, setLocationIds] = useState<string[]>(
     character?.locationIds ?? character?.locations?.map((l) => l.id) ?? []
   );
@@ -101,8 +108,6 @@ export function CharacterForm({
     const name = readText(form, "name").trim();
     const title = readText(form, "title").trim();
     const lineage = readText(form, "lineage").trim();
-    const description = readText(form, "description").trim();
-    const relationshipsBlurb = readText(form, "relationshipsBlurb").trim();
 
     if (!name) {
       setFormError("Name is required.");
@@ -120,21 +125,18 @@ export function CharacterForm({
       setFormError("Lineage is required.");
       return;
     }
-    if (!description) {
+    if (isBlankHtml(description)) {
       setFormError("Biography is required.");
       return;
     }
-    if (!relationshipsBlurb) {
-      setFormError("Relationships summary is required.");
-      return;
-    }
+
+    const descriptionValue = description.trim();
 
     const base: CreateCharacterInput = {
       name,
       title,
       lineage,
-      description,
-      relationshipsBlurb,
+      description: descriptionValue,
       imageUrl: resolveImageForSave(imageUrl, character?.imageUrl),
       // Character / place links stay optional.
       locationIds: locationIds.filter((id) => id.trim().length > 0),
@@ -147,8 +149,7 @@ export function CharacterForm({
           ...base,
           title: nullableField(title),
           lineage: nullableField(lineage),
-          description: nullableField(description),
-          relationshipsBlurb: nullableField(relationshipsBlurb),
+          description: nullableField(descriptionValue),
           keyEventId: nullableField(keyEventId),
         };
 
@@ -169,7 +170,7 @@ export function CharacterForm({
         title="Character setup"
         steps={[
           "Add identity details (name, portrait, title, lineage).",
-          "Write the biography and relationships summary.",
+          "Write the character biography and story.",
           "Optionally link places and a key event, then Save.",
         ]}
         footer="Linked events below are read-only — add this character on an Event form. Place and key-event links are optional."
@@ -237,39 +238,16 @@ export function CharacterForm({
       <FormSection
         step={2}
         title="Story"
-        description="Longer text shown on the character detail screens. All fields required."
+        description="Biography and story shown on the character detail screen — required."
       >
-        <Field
+        <HtmlEditor
           label="Biography *"
-          htmlFor="character-description"
-          description="Main character biography."
-        >
-          <textarea
-            id="character-description"
-            name="description"
-            rows={5}
-            defaultValue={character?.description ?? ""}
-            required
-            placeholder="Enter character biography"
-            className={`${controlClass} resize-none px-4 py-3`}
-          />
-        </Field>
-
-        <Field
-          label="Relationships *"
-          htmlFor="character-relationships"
-          description="Short intro under Relationships on the app. The map of people is managed separately."
-        >
-          <textarea
-            id="character-relationships"
-            name="relationshipsBlurb"
-            rows={2}
-            defaultValue={character?.relationshipsBlurb ?? ""}
-            required
-            placeholder="Enter a short relationships summary"
-            className={`${controlClass} resize-none px-4 py-3`}
-          />
-        </Field>
+          value={description}
+          onChange={setDescription}
+          disabled={saving}
+          description="HTML body for the character detail screen (biography, relationships, and story sections)."
+          placeholder="Enter the character story…"
+        />
 
         {!creating && onManageRelationships ? (
           <div className="flex flex-col gap-2 rounded-lg border border-[var(--gold)]/25 bg-[var(--gold)]/5 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
