@@ -278,20 +278,30 @@ export function RelationshipMapPreview({
         </div>
       </header>
 
-      {activeFilterTab === "allies" ? (
-        <AlliancesMap
-          focus={focusPerson}
-          ties={visibleTies}
-          peopleById={peopleById}
-          activeTieId={activeTieId}
-          onSelectTie={onSelectTie}
+      <div className="relative flex flex-1 min-h-0 flex-col">
+        {/* Figma 4251:4795 / 4251:5200 — warm golden ambient glow behind both Family & Allies/Enemies maps */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 68% 56% at 56% 44%, rgba(222, 153, 64, 0.16) 0%, rgba(222, 153, 64, 0.07) 55%, rgba(222, 153, 64, 0) 100%)",
+          }}
+          aria-hidden
         />
-      ) : (
-        <RelationshipGraphCanvas
-          key={canvasKey}
-          boardWidth={layout.width}
-          boardHeight={layout.height}
-        >
+        {activeFilterTab === "allies" ? (
+          <AlliancesMap
+            focus={focusPerson}
+            ties={visibleTies}
+            peopleById={peopleById}
+            activeTieId={activeTieId}
+            onSelectTie={onSelectTie}
+          />
+        ) : (
+          <RelationshipGraphCanvas
+            key={canvasKey}
+            boardWidth={layout.width}
+            boardHeight={layout.height}
+          >
           <div
             ref={boardRef}
             className="relative"
@@ -356,7 +366,8 @@ export function RelationshipMapPreview({
             ))}
           </div>
         </RelationshipGraphCanvas>
-      )}
+        )}
+      </div>
 
       <footer className="flex h-6 shrink-0 items-center gap-2 border-t border-white/5 bg-[#212324]/80 px-2.5 text-[10px] text-[#b3b0a9]">
         <span

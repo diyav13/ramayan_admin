@@ -160,7 +160,7 @@ export function RelationshipGraphCanvas({
     <div className={`relative flex min-h-0 flex-1 flex-col ${className}`}>
       <div
         ref={viewportRef}
-        className={`relative min-h-0 flex-1 overflow-hidden bg-[#141414] ${
+        className={`relative min-h-0 flex-1 overflow-hidden bg-transparent ${
           panning ? "cursor-grabbing" : "cursor-grab"
         }`}
         onPointerDown={onPointerDown}

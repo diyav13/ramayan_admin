@@ -9,6 +9,8 @@ import {
 export const ALLIANCE_BOARD = {
   height: 520,
   minWidth: 700,
+  /** X coordinate where the static left focus/curve pane meets the scrollable right pane. */
+  splitX: 200,
   /** Bus runs past the last card, ending this far from the board edge. */
   busEndInset: 12,
   focus: { left: 8, top: 139, width: 190 },

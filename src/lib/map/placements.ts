@@ -1,4 +1,8 @@
-import type { MapMarker, StoryMapDocument } from "@/types/map-marker";
+import type {
+  MapLabelSide,
+  MapMarker,
+  StoryMapDocument,
+} from "@/types/map-marker";
 
 const STORAGE_KEY = "ramayan-admin:story-map:v2";
 const LEGACY_MARKERS_KEY = "ramayan-admin:story-map-markers:v1";
@@ -62,6 +66,20 @@ function isMarker(value: unknown): value is MapMarker {
   );
 }
 
+export function resolveMapLabelSide(marker: {
+  labelSide?: MapLabelSide;
+  xPercent: number;
+}): MapLabelSide {
+  if (marker.labelSide === "left" || marker.labelSide === "right") {
+    return marker.labelSide;
+  }
+  return marker.xPercent >= 62 ? "left" : "right";
+}
+
+function asOptionalLabelSide(value: unknown): MapLabelSide | undefined {
+  return value === "left" || value === "right" ? value : undefined;
+}
+
 function normalizeMarker(raw: MapMarker): MapMarker {
   const legacy = raw as MapMarker & {
     bodyHtml?: unknown;
@@ -71,10 +89,12 @@ function normalizeMarker(raw: MapMarker): MapMarker {
     detailImageDataUrl?: unknown;
     imageUrl?: unknown;
     detailImageUrl?: unknown;
+    labelSide?: unknown;
     saved?: unknown;
   };
   return {
     ...raw,
+    labelSide: asOptionalLabelSide(legacy.labelSide),
     // Prefer S3 URLs; ignore legacy local data URLs (not valid for API save).
     imageUrl:
       asOptionalUrl(legacy.imageUrl) ??
