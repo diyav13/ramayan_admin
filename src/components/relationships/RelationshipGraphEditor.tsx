@@ -16,14 +16,12 @@ import {
   DarkSelectField,
   type DropdownOption,
 } from "@/components/ui/DarkSelectField";
-import { getErrorMessage } from "@/lib/api/errors";
+import { ApiError, getErrorMessage } from "@/lib/api/errors";
 import { loadCharactersCatalog } from "@/lib/catalog/options";
-import {
-  createTieId,
-  graphFingerprint,
-} from "@/lib/relationships/storage";
+import { createTieId } from "@/lib/relationships/storage";
 import {
   relationshipService,
+  type RelationshipLayoutPatch,
   type RelationshipMapRecord,
 } from "@/services/relationships";
 import type { Character } from "@/types/character";
@@ -84,6 +82,41 @@ function graphFromRecord(
 
 function draftMatchesTie(draft: DraftTie, tieId: string): boolean {
   return draft.id === tieId || (!draft.id && tieId === DRAFT_PREVIEW_ID);
+}
+
+/**
+ * Detects when an outdated backend silently strips description fields on save.
+ * Returning true prevents the editor from overwriting the user's input with
+ * empty strings and looping back into empty-description errors.
+ */
+function hasDroppedDescriptions(
+  sent: CharacterRelationshipGraph,
+  saved: CharacterRelationshipGraph
+): boolean {
+  if (
+    sent.focusShortDescription?.trim() &&
+    !saved.focusShortDescription?.trim()
+  ) {
+    return true;
+  }
+  if (
+    sent.focusLongDescription?.trim() &&
+    !saved.focusLongDescription?.trim()
+  ) {
+    return true;
+  }
+  const savedById = new Map(saved.ties.map((tie) => [tie.id, tie]));
+  for (const tie of sent.ties) {
+    const persisted = savedById.get(tie.id);
+    if (!persisted) continue;
+    if (tie.shortDescription?.trim() && !persisted.shortDescription?.trim()) {
+      return true;
+    }
+    if (tie.longDescription?.trim() && !persisted.longDescription?.trim()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const DEFAULT_ALLIANCE_LABEL: Record<AllianceSide, string> = {
@@ -294,12 +327,14 @@ export function RelationshipGraphEditor({
   const [catalog, setCatalog] = useState<Character[]>([]);
   const [graph, setGraph] = useState<CharacterRelationshipGraph | null>(null);
   const [mapExists, setMapExists] = useState(false);
-  const [savedFingerprint, setSavedFingerprint] = useState("");
   const [filter, setFilter] = useState<RelationshipFilter>("family");
   const [draft, setDraft] = useState<DraftTie | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingFocus, setSavingFocus] = useState(false);
+  const [savingTie, setSavingTie] = useState(false);
+  const [deletingTieId, setDeletingTieId] = useState<string | null>(null);
+  const [savingLayout, setSavingLayout] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [focusDraft, setFocusDraft] = useState<FocusTextDraft | null>(null);
@@ -308,7 +343,10 @@ export function RelationshipGraphEditor({
   const [formError, setFormError] = useState<string | null>(null);
 
   const graphRef = useRef(graph);
-  graphRef.current = graph;
+  const layoutSeqRef = useRef(0);
+  useEffect(() => {
+    graphRef.current = graph;
+  }, [graph]);
 
   useEffect(() => {
     let cancelled = false;
@@ -323,10 +361,13 @@ export function RelationshipGraphEditor({
         ]);
         if (cancelled) return;
         const loaded = graphFromRecord(existing);
+        graphRef.current = loaded;
         setCatalog(people);
         setGraph(loaded);
         setMapExists(existing.exists);
-        setSavedFingerprint(graphFingerprint(loaded));
+        setDraft(null);
+        setFormError(null);
+        setFocusFormError(null);
         if (
           !loaded.focusShortDescription?.trim() ||
           !loaded.focusLongDescription?.trim()
@@ -335,6 +376,8 @@ export function RelationshipGraphEditor({
             shortDescription: loaded.focusShortDescription ?? "",
             longDescription: loaded.focusLongDescription ?? "",
           });
+        } else {
+          setFocusDraft(null);
         }
       } catch (err) {
         if (cancelled) return;
@@ -438,9 +481,6 @@ export function RelationshipGraphEditor({
     });
   }, [graph?.ties, character.id, activeTab]);
 
-  const dirty =
-    graph !== null && graphFingerprint(graph) !== savedFingerprint;
-
   const hasFocusText = Boolean(
     graph?.focusShortDescription?.trim() &&
       graph?.focusLongDescription?.trim()
@@ -528,25 +568,29 @@ export function RelationshipGraphEditor({
     });
   };
 
-  const startEdit = (tie: CharacterRelationshipTie) => {
-    setFocusDraft(null);
-    setConfirmDeleteId(null);
-    setFormError(null);
-    setFilter(tie.category);
-    setDraft({
-      id: tie.id,
-      relatedCharacterId: tie.relatedCharacterId,
-      label: tie.label,
-      category: tie.category,
-      relativeToCharacterId: tie.relativeToCharacterId || character.id,
-      generation: tie.generation,
-      curveBias: tie.curveBias ?? 0,
-      offsetX: tie.offsetX ?? 0,
-      offsetY: tie.offsetY ?? 0,
-      shortDescription: tie.shortDescription ?? "",
-      longDescription: tie.longDescription ?? "",
-    });
-  };
+  const startEdit = useCallback(
+    (tie: CharacterRelationshipTie) => {
+      setFocusDraft(null);
+      setFocusFormError(null);
+      setConfirmDeleteId(null);
+      setFormError(null);
+      setFilter(tie.category);
+      setDraft({
+        id: tie.id,
+        relatedCharacterId: tie.relatedCharacterId,
+        label: tie.label,
+        category: tie.category,
+        relativeToCharacterId: tie.relativeToCharacterId || character.id,
+        generation: tie.generation,
+        curveBias: tie.curveBias ?? 0,
+        offsetX: tie.offsetX ?? 0,
+        offsetY: tie.offsetY ?? 0,
+        shortDescription: tie.shortDescription ?? "",
+        longDescription: tie.longDescription ?? "",
+      });
+    },
+    [character.id]
+  );
 
   const startEditFocus = () => {
     if (!graph) return;
@@ -559,8 +603,11 @@ export function RelationshipGraphEditor({
     });
   };
 
-  const saveFocusText = () => {
-    if (!focusDraft) return;
+  const saveFocusText = async () => {
+    if (!focusDraft || savingFocus || savingTie || resetting) return;
+    const current = graphRef.current ?? graph;
+    if (!current) return;
+
     const shortDescription = focusDraft.shortDescription.trim();
     const longDescription = focusDraft.longDescription.trim();
     if (!shortDescription) {
@@ -571,18 +618,58 @@ export function RelationshipGraphEditor({
       setFocusFormError("Long description is required.");
       return;
     }
+
     setFocusFormError(null);
-    setGraph((prev) => {
-      if (!prev) return prev;
-      const next = {
-        ...prev,
-        focusShortDescription: shortDescription,
-        focusLongDescription: longDescription,
-      };
-      graphRef.current = next;
-      return next;
-    });
-    setFocusDraft(null);
+    setError(null);
+
+    const nextLocal: CharacterRelationshipGraph = {
+      ...current,
+      focusShortDescription: shortDescription,
+      focusLongDescription: longDescription,
+    };
+
+    setSavingFocus(true);
+    try {
+      let saved: RelationshipMapRecord;
+      try {
+        saved = await relationshipService.saveFocus(character.id, {
+          focusShortDescription: shortDescription,
+          focusLongDescription: longDescription,
+        });
+      } catch (err) {
+        // Fallback when talking to an older server without PATCH /focus.
+        if (err instanceof ApiError && err.status === 404) {
+          saved = mapExists
+            ? await relationshipService.update(nextLocal)
+            : await relationshipService.create(nextLocal);
+        } else {
+          throw err;
+        }
+      }
+
+      const persisted = graphFromRecord(saved);
+      if (
+        !persisted.focusShortDescription?.trim() ||
+        !persisted.focusLongDescription?.trim()
+      ) {
+        setFocusFormError(
+          "The server did not persist the main character's short and long descriptions. Please ensure the latest backend server is deployed."
+        );
+        return;
+      }
+
+      graphRef.current = persisted;
+      setGraph(persisted);
+      setMapExists(true);
+      onMapExistsChange?.(true);
+      setFocusDraft(null);
+    } catch (err) {
+      setFocusFormError(
+        getErrorMessage(err, "Failed to save main character descriptions")
+      );
+    } finally {
+      setSavingFocus(false);
+    }
   };
 
   const cancelDraft = () => {
@@ -616,7 +703,43 @@ export function RelationshipGraphEditor({
     );
   };
 
-  const applyCurveBias = (tieId: string, curveBias: number) => {
+  const persistLayout = useCallback(
+    async (
+      patch: RelationshipLayoutPatch,
+      previous: CharacterRelationshipGraph
+    ) => {
+      if (!mapExists) return;
+      const seq = ++layoutSeqRef.current;
+      setSavingLayout(true);
+      setError(null);
+      try {
+        const saved = await relationshipService.updateLayout(
+          character.id,
+          patch
+        );
+        // Only apply server response if no newer drag/bend started in the meantime.
+        if (layoutSeqRef.current === seq) {
+          const next = graphFromRecord(saved);
+          graphRef.current = next;
+          setGraph(next);
+        }
+      } catch (err) {
+        if (layoutSeqRef.current === seq) {
+          graphRef.current = previous;
+          setGraph(previous);
+        }
+        setError(getErrorMessage(err, "Failed to save position"));
+      } finally {
+        if (layoutSeqRef.current === seq) {
+          setSavingLayout(false);
+        }
+      }
+    },
+    [character.id, mapExists]
+  );
+
+  /** Live curve drag: updates local preview only (persisted on commit). */
+  const applyCurveBiasLive = (tieId: string, curveBias: number) => {
     syncDraftGeometry(tieId, { curveBias });
     if (tieId === DRAFT_PREVIEW_ID) return;
     setGraph((prev) => {
@@ -632,23 +755,46 @@ export function RelationshipGraphEditor({
     });
   };
 
+  /** Curve drag commit: persists arrow curveBias immediately to the server. */
+  const applyCurveBiasCommit = (tieId: string, curveBias: number) => {
+    syncDraftGeometry(tieId, { curveBias });
+    if (tieId === DRAFT_PREVIEW_ID) return;
+    const previous = graphRef.current ?? graph;
+    if (!previous) return;
+
+    const next: CharacterRelationshipGraph = {
+      ...previous,
+      ties: previous.ties.map((tie) =>
+        tie.id === tieId ? { ...tie, curveBias } : tie
+      ),
+    };
+    graphRef.current = next;
+    setGraph(next);
+    void persistLayout({ tie: { id: tieId, curveBias } }, previous);
+  };
+
+  /** Node drag end: persists main or related character offset immediately. */
   const applyNodeMove = (patch: {
     characterId: string;
     tieId: string | null;
     offsetX: number;
     offsetY: number;
   }) => {
+    const previous = graphRef.current ?? graph;
+    if (!previous) return;
+
     if (patch.tieId === null) {
-      setGraph((prev) => {
-        if (!prev) return prev;
-        const next = {
-          ...prev,
-          focusOffsetX: patch.offsetX,
-          focusOffsetY: patch.offsetY,
-        };
-        graphRef.current = next;
-        return next;
-      });
+      const next: CharacterRelationshipGraph = {
+        ...previous,
+        focusOffsetX: patch.offsetX,
+        focusOffsetY: patch.offsetY,
+      };
+      graphRef.current = next;
+      setGraph(next);
+      void persistLayout(
+        { focusOffsetX: patch.offsetX, focusOffsetY: patch.offsetY },
+        previous
+      );
       return;
     }
 
@@ -659,41 +805,50 @@ export function RelationshipGraphEditor({
 
     if (patch.tieId === DRAFT_PREVIEW_ID) return;
 
-    setGraph((prev) => {
-      if (!prev) return prev;
-      const next = {
-        ...prev,
-        ties: prev.ties.map((tie) =>
-          tie.id === patch.tieId
-            ? { ...tie, offsetX: patch.offsetX, offsetY: patch.offsetY }
-            : tie
-        ),
-      };
-      graphRef.current = next;
-      return next;
-    });
+    const next: CharacterRelationshipGraph = {
+      ...previous,
+      ties: previous.ties.map((tie) =>
+        tie.id === patch.tieId
+          ? { ...tie, offsetX: patch.offsetX, offsetY: patch.offsetY }
+          : tie
+      ),
+    };
+    graphRef.current = next;
+    setGraph(next);
+    void persistLayout(
+      {
+        tie: {
+          id: patch.tieId,
+          offsetX: patch.offsetX,
+          offsetY: patch.offsetY,
+        },
+      },
+      previous
+    );
   };
 
-  const upsertDraft = () => {
-    if (!graph || !draft) return;
+  const upsertDraft = async () => {
+    const current = graphRef.current ?? graph;
+    if (!current || !draft || savingTie || savingFocus || resetting) return;
     setFormError(null);
+    setError(null);
 
     if (
-      !graph.focusShortDescription?.trim() ||
-      !graph.focusLongDescription?.trim()
+      !current.focusShortDescription?.trim() ||
+      !current.focusLongDescription?.trim()
     ) {
       setFormError(
         "Add short and long descriptions for the main character first."
       );
       setDraft(null);
       setFocusFormError(
-        !graph.focusShortDescription?.trim()
+        !current.focusShortDescription?.trim()
           ? "Short description is required."
           : "Long description is required."
       );
       setFocusDraft({
-        shortDescription: graph.focusShortDescription ?? "",
-        longDescription: graph.focusLongDescription ?? "",
+        shortDescription: current.focusShortDescription ?? "",
+        longDescription: current.focusLongDescription ?? "",
       });
       return;
     }
@@ -731,8 +886,9 @@ export function RelationshipGraphEditor({
       return;
     }
 
-    const nextTie: CharacterRelationshipTie = {
-      id: draft.id ?? createTieId(),
+    const tieId = draft.id ?? createTieId();
+    const tiePayload = {
+      id: tieId,
       relatedCharacterId,
       label,
       category: draft.category,
@@ -745,118 +901,66 @@ export function RelationshipGraphEditor({
       offsetY: isAlliance ? 0 : draft.offsetY,
       shortDescription,
       longDescription,
-      sortOrder: 0,
     };
 
-    setGraph((prev) => {
-      if (!prev) return prev;
-      const without = prev.ties.filter((tie) => tie.id !== nextTie.id);
-      const ties = [...without, nextTie].map((tie, index) => ({
-        ...tie,
-        sortOrder: index,
-      }));
-      const next = { ...prev, ties };
-      graphRef.current = next;
-      return next;
-    });
+    setSavingTie(true);
+    try {
+      const saved = draft.id
+        ? await relationshipService.updateTie(character.id, draft.id, tiePayload)
+        : await relationshipService.addTie(character.id, tiePayload);
 
-    setDraft(null);
-  };
-
-  const removeTie = (tieId: string) => {
-    setGraph((prev) => {
-      if (!prev) return prev;
-      const removing = prev.ties.find((tie) => tie.id === tieId);
-      if (!removing) return prev;
-
-      // Drop the person and anyone whose branch depended only on them.
-      const removedIds = new Set<string>([removing.relatedCharacterId]);
-      let ties = prev.ties.filter((tie) => tie.id !== tieId);
-      let changed = true;
-      while (changed) {
-        changed = false;
-        const next = ties.filter((tie) => {
-          if (removedIds.has(tie.relativeToCharacterId)) {
-            removedIds.add(tie.relatedCharacterId);
-            changed = true;
-            return false;
-          }
-          return true;
-        });
-        ties = next;
+      const next = graphFromRecord(saved);
+      const expectedGraph: CharacterRelationshipGraph = {
+        ...current,
+        ties: [
+          ...current.ties.filter((tie) => tie.id !== tieId),
+          { ...tiePayload, sortOrder: current.ties.length },
+        ],
+      };
+      if (hasDroppedDescriptions(expectedGraph, next)) {
+        setFormError(
+          "The server did not save the short and long descriptions. Please ensure the latest backend server is deployed."
+        );
+        return;
       }
 
-      return {
-        ...prev,
-        ties: ties.map((tie, index) => ({ ...tie, sortOrder: index })),
-      };
-    });
-    setConfirmDeleteId(null);
-    if (draft?.id === tieId) setDraft(null);
-  };
-
-  const handleSave = useCallback(async () => {
-    if (!graph || resetting) return;
-    const current = graphRef.current ?? graph;
-    if (
-      !current.focusShortDescription?.trim() ||
-      !current.focusLongDescription?.trim()
-    ) {
-      setError(
-        "Add short and long descriptions for the main character before saving."
-      );
-      setDraft(null);
-      setConfirmDeleteId(null);
-      setFocusFormError(
-        !current.focusShortDescription?.trim()
-          ? "Short description is required."
-          : "Long description is required."
-      );
-      setFocusDraft({
-        shortDescription: current.focusShortDescription ?? "",
-        longDescription: current.focusLongDescription ?? "",
-      });
-      return;
-    }
-    const incomplete = current.ties.find(
-      (tie) => !tie.shortDescription?.trim() || !tie.longDescription?.trim()
-    );
-    if (incomplete) {
-      setError(
-        "Every person on the map needs short and long descriptions before saving."
-      );
-      startEdit(incomplete);
-      setFormError(
-        !incomplete.shortDescription?.trim()
-          ? "Short description is required."
-          : "Long description is required."
-      );
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-    try {
-      const saved = mapExists
-        ? await relationshipService.update(current)
-        : await relationshipService.create(current);
-      const next = graphFromRecord(saved);
       graphRef.current = next;
       setGraph(next);
       setMapExists(true);
-      const nextFp = graphFingerprint(next);
-      setSavedFingerprint(nextFp);
-      setDraft(null);
       onMapExistsChange?.(true);
+      setDraft(null);
     } catch (err) {
-      setError(getErrorMessage(err, "Failed to save relationship map"));
+      setFormError(
+        getErrorMessage(
+          err,
+          draft.id ? "Failed to update character" : "Failed to add character"
+        )
+      );
     } finally {
-      setSaving(false);
+      setSavingTie(false);
     }
-  }, [graph, mapExists, onMapExistsChange, resetting]);
+  };
+
+  const removeTie = async (tieId: string) => {
+    if (deletingTieId || savingTie || savingFocus || resetting) return;
+    setDeletingTieId(tieId);
+    setError(null);
+    try {
+      const saved = await relationshipService.deleteTie(character.id, tieId);
+      const next = graphFromRecord(saved);
+      graphRef.current = next;
+      setGraph(next);
+      setConfirmDeleteId(null);
+      if (draft?.id === tieId) setDraft(null);
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to remove character"));
+    } finally {
+      setDeletingTieId(null);
+    }
+  };
 
   const handleReset = useCallback(async () => {
-    if (!graph || saving || resetting) return;
+    if (!graph || savingTie || savingFocus || resetting) return;
 
     setResetting(true);
     setError(null);
@@ -870,13 +974,14 @@ export function RelationshipGraphEditor({
             exists: false,
           };
       const next = graphFromRecord(cleared);
+      graphRef.current = next;
       setGraph(next);
       setMapExists(false);
-      setSavedFingerprint(graphFingerprint(next));
       setDraft(null);
       setConfirmDeleteId(null);
       setConfirmReset(false);
       setFormError(null);
+      setFocusFormError(null);
       setFilter("all");
       onMapExistsChange?.(false);
     } catch (err) {
@@ -884,12 +989,12 @@ export function RelationshipGraphEditor({
     } finally {
       setResetting(false);
     }
-  }, [character.id, graph, mapExists, onMapExistsChange, resetting, saving]);
+  }, [character.id, graph, mapExists, onMapExistsChange, resetting, savingFocus, savingTie]);
 
   const handleBack = () => {
     if (
-      (dirty || draftChanged || focusDraftChanged) &&
-      !window.confirm("You have unsaved changes. Leave without saving?")
+      (draftChanged || focusDraftChanged) &&
+      !window.confirm("You have unsaved form changes. Leave without saving?")
     ) {
       return;
     }
@@ -960,7 +1065,11 @@ export function RelationshipGraphEditor({
             type="button"
             onClick={() => setConfirmReset(true)}
             disabled={
-              saving || resetting || (!mapExists && graph.ties.length === 0)
+              savingFocus ||
+              savingTie ||
+              Boolean(deletingTieId) ||
+              resetting ||
+              (!mapExists && graph.ties.length === 0)
             }
             title="Delete / Reset"
             className="ml-auto inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-red-500/30 px-2.5 text-[11px] font-semibold text-red-300 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1011,7 +1120,8 @@ export function RelationshipGraphEditor({
                 setFocusFormError(null);
               }}
               requiredFirstStep={!hasFocusText}
-              onSubmit={saveFocusText}
+              saving={savingFocus}
+              onSubmit={() => void saveFocusText()}
             />
           ) : draft ? (
             <BranchTieForm
@@ -1030,8 +1140,9 @@ export function RelationshipGraphEditor({
               personDescription={
                 charactersById.get(draft.relatedCharacterId)?.description ?? ""
               }
+              saving={savingTie}
               onCancel={cancelDraft}
-              onSubmit={upsertDraft}
+              onSubmit={() => void upsertDraft()}
             />
           ) : (
             <PeopleList
@@ -1041,42 +1152,19 @@ export function RelationshipGraphEditor({
               ties={sortedTies}
               charactersById={charactersById}
               confirmDeleteId={confirmDeleteId}
+              deletingTieId={deletingTieId}
               onAdd={() => startAdd(character.id)}
               onAddAlliance={() => startAddAlliance()}
               onEdit={startEdit}
               onAskDelete={setConfirmDeleteId}
               onCancelDelete={() => setConfirmDeleteId(null)}
-              onConfirmDelete={removeTie}
+              onConfirmDelete={(id) => void removeTie(id)}
               focusShortDescription={graph.focusShortDescription ?? ""}
               focusLongDescription={graph.focusLongDescription ?? ""}
               canAddConnections={hasFocusText}
               onEditFocus={startEditFocus}
             />
           )}
-
-          {!draft && !focusDraft ? (
-            <div className="flex shrink-0 gap-2 border-t border-white/5 p-3">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => void handleSave()}
-                disabled={saving || resetting || !dirty}
-                className="!h-10 flex-1 !text-xs"
-              >
-                {saving ? "Saving…" : dirty ? "Save map" : "Saved"}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleBack}
-                disabled={saving || resetting}
-                className="!h-10 !text-xs"
-              >
-                Cancel
-              </Button>
-            </div>
-          ) : null}
         </aside>
 
         <div className="min-h-0 overflow-hidden">
@@ -1099,17 +1187,15 @@ export function RelationshipGraphEditor({
               const tie = graph.ties.find((item) => item.id === tieId);
               if (tie) startEdit(tie);
             }}
-            onCurveBiasChange={applyCurveBias}
-            onCurveBiasCommit={applyCurveBias}
+            onCurveBiasChange={applyCurveBiasLive}
+            onCurveBiasCommit={applyCurveBiasCommit}
             onNodeMove={applyNodeMove}
             onAddBranchFrom={
               hasFocusText
                 ? (characterId) => startAdd(characterId)
                 : undefined
             }
-            geometryStatus={
-              dirty ? "Unsaved changes — press Save map when done" : null
-            }
+            geometryStatus={savingLayout ? "Saving position…" : null}
           />
         </div>
       </div>
@@ -1129,6 +1215,7 @@ function PeopleList({
   ties,
   charactersById,
   confirmDeleteId,
+  deletingTieId,
   onAdd,
   onAddAlliance,
   onEdit,
@@ -1146,6 +1233,7 @@ function PeopleList({
   ties: CharacterRelationshipTie[];
   charactersById: PeopleLookup;
   confirmDeleteId: string | null;
+  deletingTieId: string | null;
   onAdd: () => void;
   onAddAlliance: () => void;
   onEdit: (tie: CharacterRelationshipTie) => void;
@@ -1162,6 +1250,7 @@ function PeopleList({
     focusId,
     charactersById,
     confirmDeleteId,
+    deletingTieId,
     onEdit,
     onAskDelete,
     onCancelDelete,
@@ -1332,6 +1421,7 @@ function PersonRow({
   focusId,
   charactersById,
   confirmDeleteId,
+  deletingTieId,
   onEdit,
   onAskDelete,
   onCancelDelete,
@@ -1341,6 +1431,7 @@ function PersonRow({
   focusId: string;
   charactersById: PeopleLookup;
   confirmDeleteId: string | null;
+  deletingTieId: string | null;
   onEdit: (tie: CharacterRelationshipTie) => void;
   onAskDelete: (id: string) => void;
   onCancelDelete: () => void;
@@ -1349,12 +1440,21 @@ function PersonRow({
   const person = charactersById.get(tie.relatedCharacterId);
   const anchor = charactersById.get(tie.relativeToCharacterId || focusId);
   const confirming = confirmDeleteId === tie.id;
+  const deleting = deletingTieId === tie.id;
   const isAlliance = tie.category === "allies";
   const isSideBranch =
     !isAlliance && (tie.relativeToCharacterId || focusId) !== focusId;
+  const missingDescription =
+    !tie.shortDescription?.trim() || !tie.longDescription?.trim();
 
   return (
-    <div className="rounded-lg border border-white/8 bg-black/20 px-3 py-2.5 transition hover:border-white/15">
+    <div
+      className={`rounded-lg border px-3 py-2.5 transition ${
+        missingDescription
+          ? "border-amber-400/35 bg-amber-500/5 hover:border-amber-400/50"
+          : "border-white/8 bg-black/20 hover:border-white/15"
+      }`}
+    >
       <div className="flex items-start gap-2">
         <button
           type="button"
@@ -1378,6 +1478,11 @@ function PersonRow({
           {tie.shortDescription?.trim() ? (
             <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-[#b3b0a9]">
               {tie.shortDescription.trim()}
+            </p>
+          ) : null}
+          {missingDescription ? (
+            <p className="mt-1 text-[11px] font-medium text-amber-300">
+              Missing short or long description
             </p>
           ) : null}
         </button>
@@ -1407,14 +1512,16 @@ function PersonRow({
             <button
               type="button"
               onClick={() => onConfirmDelete(tie.id)}
-              className="rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-400"
+              disabled={deleting}
+              className="rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-400 disabled:opacity-60"
             >
-              Yes
+              {deleting ? "Removing…" : "Yes"}
             </button>
             <button
               type="button"
               onClick={onCancelDelete}
-              className="rounded border border-white/10 px-2 py-1 text-[11px]"
+              disabled={deleting}
+              className="rounded border border-white/10 px-2 py-1 text-[11px] disabled:opacity-60"
             >
               No
             </button>
@@ -1434,6 +1541,7 @@ function BranchTieForm({
   formError,
   onPickLabel,
   personDescription,
+  saving = false,
   onCancel,
   onSubmit,
 }: {
@@ -1446,6 +1554,7 @@ function BranchTieForm({
   onPickLabel: (label: string) => void;
   /** Character bio — placeholder hint only; never shown as the map short line. */
   personDescription: string;
+  saving?: boolean;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
@@ -1655,15 +1764,23 @@ function BranchTieForm({
           type="button"
           size="sm"
           onClick={onSubmit}
+          disabled={saving}
           className="!h-10 flex-1 !text-xs"
         >
-          {draft.id ? "Update" : "Add to map"}
+          {saving
+            ? draft.id
+              ? "Updating…"
+              : "Adding…"
+            : draft.id
+              ? "Update"
+              : "Add to map"}
         </Button>
         <Button
           type="button"
           variant="secondary"
           size="sm"
           onClick={onCancel}
+          disabled={saving}
           className="!h-10 !text-xs"
         >
           Cancel
@@ -1753,6 +1870,7 @@ function FocusTextForm({
   setDraft,
   formError,
   requiredFirstStep = false,
+  saving = false,
   onCancel,
   onSubmit,
 }: {
@@ -1761,6 +1879,7 @@ function FocusTextForm({
   setDraft: Dispatch<SetStateAction<FocusTextDraft | null>>;
   formError: string | null;
   requiredFirstStep?: boolean;
+  saving?: boolean;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
@@ -1817,9 +1936,14 @@ function FocusTextForm({
           type="button"
           size="sm"
           onClick={onSubmit}
+          disabled={saving}
           className="!h-10 flex-1 !text-xs"
         >
-          {requiredFirstStep ? "Save & continue" : "Save text"}
+          {saving
+            ? "Saving…"
+            : requiredFirstStep
+              ? "Save & continue"
+              : "Save text"}
         </Button>
         {requiredFirstStep ? null : (
           <Button
@@ -1827,6 +1951,7 @@ function FocusTextForm({
             variant="secondary"
             size="sm"
             onClick={onCancel}
+            disabled={saving}
             className="!h-10 !text-xs"
           >
             Cancel

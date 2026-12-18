@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api/config";
 
+export const dynamic = "force-dynamic";
+
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 async function proxyToBackend(request: NextRequest, pathSegments: string[]) {
@@ -23,6 +25,7 @@ async function proxyToBackend(request: NextRequest, pathSegments: string[]) {
     method: request.method,
     headers,
     body: body || undefined,
+    cache: "no-store",
   });
 
   const text = await response.text();
